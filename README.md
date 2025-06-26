@@ -43,14 +43,17 @@ The `src/` directory contains all the main analysis and visualization modules:
 src/
 ├── jobs_gap_analysis_notebook.ipynb      # Main jobs analysis notebook
 ├── skills_gap_analysis_notebook.ipynb    # Main skills analysis notebook
-├── jobs_gap_analysis.py                  # Jobs gap analysis core module
+├── main_jobs_gap_analysis.py            # Jobs gap analysis main script
+├── main_skills_gap_analysis.py          # Skills gap analysis main script
+├── main_jobs.py                         # Jobs analysis usage examples
+├── main_skills.py                       # Skills analysis usage examples
+├── jobs_gap_analysis.py                 # Jobs gap analysis core module
 ├── skills_gap_analysis.py               # Skills gap analysis core module
 ├── jobs_gap_visualizations.py           # Jobs visualization module
 ├── skills_gap_visualizations.py         # Skills visualization module
 ├── main_llm_inference.py                # LLM inference engine
 ├── zero_shot_llm_classifier.py          # Zero-shot classification setup
-├── filtered_jobs_analysis.ipynb         # Additional jobs analysis
-├── cluster_analysis.ipynb               # Clustering analysis
+├── README_visualization_options.md      # Visualization configuration guide
 ├── sample_merged_skills.csv             # Sample skills data
 └── sample_skills_data.csv              # Sample skills dataset
 ```
@@ -98,6 +101,121 @@ src/
 4. Compare job ad skills against sector averages
 5. Generate comprehensive visualizations and analyses
 6. Provide detailed summary reports
+
+## Main Analysis Scripts
+
+### Ready-to-Use Analysis Scripts
+
+The project now includes **main analysis scripts** that provide a streamlined, programmatic way to run complete analyses with customizable visualization options. These scripts complement the notebooks and offer a more automated approach.
+
+### 1. `main_jobs_gap_analysis.py`
+
+**Complete jobs gap analysis pipeline script**
+
+**Key Features:**
+- **`MainJobsGapAnalysis` Class**: Complete analysis pipeline in a single class
+- **Configurable Parameters**: Sector name, company size, number of occupations to analyze
+- **Multiple Visualization Options**: Choose which visualizations to generate
+- **Automatic File Saving**: All plots and reports saved automatically (no interactive display)
+- **Comprehensive Reporting**: Detailed text reports with analysis summaries
+
+**Available Visualizations:**
+- `histogram`: Occupation Distribution Histogram
+- `radar`: Occupation Radar Plot
+- `bubble`: Occupation Bubble Chart
+- `treemap`: Occupation Treemap
+- `differences`: Occupation Density Differences
+- `dashboard`: Comprehensive Analysis Dashboard
+
+**Usage Example:**
+```python
+from main_jobs_gap_analysis import MainJobsGapAnalysis
+
+# All visualizations
+analysis = MainJobsGapAnalysis()
+analysis.run_complete_analysis()
+
+# Selected visualizations
+analysis = MainJobsGapAnalysis(
+    output_dir="my_analysis",
+    visualizations_to_create=['histogram', 'differences'],
+    sector_name="Computer Programming And Consultancy",
+    company_size=15,
+    n_occupations=10
+)
+analysis.run_complete_analysis()
+```
+
+### 2. `main_skills_gap_analysis.py`
+
+**Complete skills gap analysis pipeline script**
+
+**Key Features:**
+- **`MainSkillsGapAnalysis` Class**: Complete skills analysis pipeline
+- **Advanced Data Loading**: Supports complex file type/level specifications
+- **Flexible Visualization Selection**: Choose specific visualization types
+- **ESCO Integration**: Automatic ESCO skills mapping when available
+- **Comprehensive Analysis**: Multi-plot comprehensive analysis
+- **Automated Reporting**: Detailed text summaries and metrics
+
+**Available Visualizations:**
+- `histogram`: Skills Distribution Histogram
+- `radar`: Skills Radar Plot
+- `bubble`: Skills Bubble Chart
+- `treemap`: Skills Treemap
+- `differences`: Skills Weight Differences
+- `unique`: Unique Skills Analysis
+
+**Usage Example:**
+```python
+from main_skills_gap_analysis import MainSkillsGapAnalysis
+
+# All visualizations
+analysis = MainSkillsGapAnalysis(output_dir="skills_analysis")
+analysis.run_complete_analysis()
+
+# Selected visualizations
+analysis = MainSkillsGapAnalysis(
+    output_dir="custom_skills_analysis",
+    visualizations_to_create=['differences', 'unique']
+)
+analysis.run_complete_analysis()
+```
+
+### 3. `main_jobs.py` & `main_skills.py`
+
+**Usage example scripts with multiple configuration options**
+
+These scripts demonstrate various ways to use the main analysis classes with different visualization combinations and parameters.
+
+**`main_jobs.py` Features:**
+- **11 different usage examples** including all visualizations, selected combinations, and sector-specific analyses
+- **Interactive selection mode** for choosing visualizations
+- **Sector-specific analysis examples** with different parameters
+- **Comprehensive documentation** of all possible visualization combinations
+
+**`main_skills.py` Features:**
+- **10 different usage examples** covering all visualization scenarios
+- **Custom selection examples** with validation
+- **Default selection option templates** for common use cases
+- **Interactive modes** for dynamic configuration
+
+**Quick Start Example:**
+```bash
+cd src
+python main_jobs.py     # Runs jobs gap analysis with pre-configured settings
+python main_skills.py   # Runs skills gap analysis with pre-configured settings
+```
+
+### Key Advantages of Main Scripts
+
+1. **No Interactive Display**: All plots are saved to files instead of being displayed interactively
+2. **Batch Processing**: Run complete analyses programmatically
+3. **Flexible Configuration**: Easy to customize parameters and visualization sets
+4. **Consistent Output**: Standardized file naming and organization
+5. **Production Ready**: Suitable for automated workflows and batch processing
+6. **Error Handling**: Robust error handling with graceful fallbacks
+7. **Progress Tracking**: Clear progress indicators and success/failure reporting
 
 ## Core Analysis Modules
 
@@ -167,11 +285,13 @@ src/
 
 **Visualization Types:**
 - **Histograms**: `plot_occupation_histogram()` - Distribution comparisons with multiple selection methods
-- **Radar Plots**: `create_radar_plot()` - Multi-dimensional occupation comparisons
-- **Bubble Charts**: `create_bubble_chart()` - Interactive occupation distributions
-- **Treemaps**: `create_treemap()` - Hierarchical occupation visualization
+- **Radar Plots**: `create_radar_plot()` - Multi-dimensional occupation comparisons (returns Plotly figure)
+- **Bubble Charts**: `create_bubble_chart()` - Interactive occupation distributions (returns Plotly figure)
+- **Treemaps**: `create_treemap()` - Hierarchical occupation visualization (returns Plotly figure)
 - **Density Difference Plots**: Various methods for showing occupation density differences
 - **Combined Analysis Dashboards**: `create_analysis_dashboard()` - Comprehensive multi-plot dashboards
+
+**Note**: All visualization methods now save figures to files automatically instead of displaying them interactively. Plotly methods return figure objects that can be saved by calling scripts.
 
 ### `skills_gap_visualizations.py`
 
@@ -182,12 +302,14 @@ src/
 
 **Visualization Methods:**
 - **Skills Histograms**: `plot_skills_histogram()` - Skills distribution comparisons
-- **Radar Plots**: `create_skills_radar_plot()` - Multi-dimensional skills comparisons
-- **Bubble Charts**: `create_skills_bubble_chart()` - Interactive skills distributions
-- **Treemaps**: `create_skills_treemap()` - Hierarchical skills visualization
+- **Radar Plots**: `create_skills_radar_plot()` - Multi-dimensional skills comparisons (returns Plotly figure)
+- **Bubble Charts**: `create_skills_bubble_chart()` - Interactive skills distributions (returns Plotly figure)
+- **Treemaps**: `create_skills_treemap()` - Hierarchical skills visualization (returns Plotly figure)
 - **Common Skills Analysis**: `plot_common_skills_comparison()` - Shared skills analysis
 - **Unique Skills Detection**: `plot_unique_skills()` - Skills unique to each dataset
 - **Weight Differences**: `plot_skills_weight_differences()` - Skills importance differences
+
+**Note**: All visualization methods save figures to files automatically. Plotly methods return figure objects for programmatic saving.
 
 **Utility Functions:**
 - `prepare_skills_data_for_visualization()`: Data preparation for visualizations
@@ -294,7 +416,64 @@ The project works with job data containing:
 
 ## Usage
 
-### Basic Jobs Gap Analysis
+### Quick Start with Main Scripts (Recommended)
+
+**For automated, production-ready analysis:**
+
+1. **Jobs Gap Analysis:**
+   ```bash
+   cd src
+   python main_jobs.py
+   ```
+   This runs a complete jobs gap analysis with pre-configured settings and saves all results to files.
+
+2. **Skills Gap Analysis:**
+   ```bash
+   cd src
+   python main_skills.py
+   ```
+   This runs a complete skills gap analysis with pre-configured settings and saves all results to files.
+
+### Programmatic Usage
+
+**Jobs Gap Analysis:**
+```python
+from main_jobs_gap_analysis import MainJobsGapAnalysis
+
+# Quick analysis with all visualizations
+analysis = MainJobsGapAnalysis(output_dir="my_jobs_analysis")
+success = analysis.run_complete_analysis()
+
+# Custom analysis with specific visualizations
+analysis = MainJobsGapAnalysis(
+    output_dir="custom_analysis",
+    visualizations_to_create=['differences', 'histogram'],
+    sector_name="Information Service Activities",
+    company_size=20,
+    n_occupations=8
+)
+success = analysis.run_complete_analysis()
+```
+
+**Skills Gap Analysis:**
+```python
+from main_skills_gap_analysis import MainSkillsGapAnalysis
+
+# Quick analysis with all visualizations
+analysis = MainSkillsGapAnalysis(output_dir="my_skills_analysis")
+success = analysis.run_complete_analysis()
+
+# Custom analysis with specific visualizations
+analysis = MainSkillsGapAnalysis(
+    output_dir="custom_skills_analysis",
+    visualizations_to_create=['differences', 'unique']
+)
+success = analysis.run_complete_analysis()
+```
+
+### Notebook-Based Analysis (Interactive)
+
+**For exploratory analysis and learning:**
 
 1. **Open the main jobs analysis notebook:**
    ```bash
@@ -309,7 +488,7 @@ The project works with job data containing:
 3. **Run the analysis:**
    - The notebook will guide you through data loading, preprocessing, and visualization
 
-### Basic Skills Gap Analysis
+**Skills Analysis:**
 
 1. **Open the main skills analysis notebook:**
    ```bash
@@ -355,6 +534,14 @@ sector_data = analyzer.filter_by_sector('Your Sector Name')
 visualizer = JobsGapVisualizer()
 visualizer.create_analysis_dashboard(analyzer, 'Your Sector Name')
 ```
+
+### Visualization Configuration
+
+For detailed information about all available visualization options and configuration examples, see:
+- **`src/README_visualization_options.md`**: Comprehensive guide to visualization configuration
+- Contains examples for all possible visualization combinations
+- Explains how to customize analysis parameters
+- Provides templates for common use cases
 
 ## Sample Visualizations
 
@@ -440,6 +627,11 @@ The framework also provides:
 - **Treemaps**: Hierarchical skills visualization
 - **Common vs. unique skills analysis**: Identification of shared and distinctive competencies
 
-All visualizations are interactive (using Plotly) or high-quality static plots (using Matplotlib/Seaborn) and can be easily customized for different sectors, company sizes, and analysis parameters.
+All visualizations are automatically saved as files:
+- **Interactive plots** (using Plotly): Saved as both HTML and PNG files
+- **Static plots** (using Matplotlib/Seaborn): Saved as high-quality PNG files
+- **Reports**: Saved as text files with detailed analysis summaries
+
+The main scripts organize all outputs in structured directories with standardized naming conventions for easy identification and further processing. Visualizations can be easily customized for different sectors, company sizes, and analysis parameters.
 
 This project provides a comprehensive framework for understanding skills and jobs gaps in the labor market, with powerful visualization tools and cutting-edge LLM classification capabilities.

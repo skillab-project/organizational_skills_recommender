@@ -1,0 +1,54 @@
+
+SKILLS GAP ANALYSIS REPORT
+==========================
+Generated: 2025-06-26 17:06:55
+
+EXECUTIVE SUMMARY
+-----------------
+Total skills analyzed: 313
+Common skills count: 2
+Job ad unique skills: 8
+Sector unique skills: 8
+
+TOP JOB AD SKILLS
+-----------------
+1. business and administration
+2. leading others
+3. supporting others
+4. collaborating in teams and networks
+5. teaching and training
+
+TOP SECTOR SKILLS
+-----------------
+1. business and administration
+2. information and communication technologies (icts)
+3. leading others
+4. engineering and engineering trades
+5. organising, planning and scheduling work and activities
+
+SKILLS GAP ANALYSIS
+-------------------
+
+Common Skills (sorted by difference):
+1. business and administration: +0.2518
+2. leading others: +0.1748
+
+Skills Unique to Job Ad:
+1. supporting others: 0.0884
+2. collaborating in teams and networks: 0.0734
+3. teaching and training: 0.0244
+4. working with others: 0.0152
+5. personal skills and development: 0.0151
+6. training on operational procedures: 0.0077
+7. working in teams: 0.0044
+8. moving and lifting: 0.0013
+
+Skills Unique to Sector (Gaps):
+1. information and communication technologies (icts): 0.1253
+2. engineering and engineering trades: 0.0457
+3. organising, planning and scheduling work and activities: 0.0285
+4. developing operational policies and procedures: 0.0283
+5. communicating: 0.0211
+6. developing objectives and strategies: 0.0202
+7. liaising and networking: 0.0188
+8. using digital tools for collaboration and productivity: 0.0169

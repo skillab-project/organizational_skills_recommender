@@ -65,3 +65,6 @@ Desktop.ini
 *.swp
 *.swo
 *~
+
+# Rich Text Format files
+Notes.rtf
