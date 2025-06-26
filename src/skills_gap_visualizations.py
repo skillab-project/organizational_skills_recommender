@@ -76,7 +76,7 @@ class SkillsGapVisualizer:
         plt.xlabel('Skills')
         plt.ylabel('Density')
         plt.tight_layout()
-        plt.show()
+        # Don't show the plot, let the calling function save it
     
     @staticmethod
     def create_skills_radar_plot(sorted_my_ad_df: pd.DataFrame,

@@ -119,7 +119,7 @@ class JobsGapVisualizer:
         plt.xticks(rotation=90)
         plt.title(f'{sector_name} - Density Distribution of Occupations (Top {n_occupations_to_show} by {selection_method})')
         plt.tight_layout()
-        plt.show()
+        # Don't show the plot, let the calling function save it
     
     @staticmethod
     def create_radar_plot(radar_data: Dict[str, Any], 
@@ -173,8 +173,8 @@ class JobsGapVisualizer:
             title=title
         )
         
-        # Show the plot
-        fig.show()
+        # Return the figure (don't show it)
+        return fig
     
     @staticmethod
     def create_bubble_chart(bubble_data: pd.DataFrame,
@@ -198,7 +198,8 @@ class JobsGapVisualizer:
         # Change the figure size 
         fig.update_layout(width=width, height=height)
         
-        fig.show()
+        # Return the figure (don't show it)
+        return fig
     
     @staticmethod
     def create_treemap(treemap_data: pd.DataFrame,
@@ -218,8 +219,8 @@ class JobsGapVisualizer:
         fig = px.treemap(treemap_data, path=['Type', 'Occupation'], values='Value',
                         title=title, color='Value', color_continuous_scale='RdBu')
         
-        # Show the plot
-        fig.show()
+        # Return the figure (don't show it)
+        return fig
     
     @staticmethod
     def plot_combined_histogram(combined_df: pd.DataFrame,
@@ -244,7 +245,7 @@ class JobsGapVisualizer:
         plt.title('Distribution of Occupations by Group')
         plt.xticks(rotation=90)
         plt.tight_layout()
-        plt.show()
+        # Don't show the plot, let the calling function save it
     
     @staticmethod
     def display_similarity_metrics(similarity_metrics: Dict[str, float]) -> None:
@@ -369,7 +370,7 @@ class JobsGapVisualizer:
         plt.title(f'{sector_name} - Density Difference (Company - Competition) for Common Occupations')
         plt.legend()
         plt.tight_layout()
-        plt.show()
+        # Don't show the plot, let the calling function save it
 
     @staticmethod
     def plot_density_difference_all(my_company_df: pd.DataFrame,
@@ -423,7 +424,7 @@ class JobsGapVisualizer:
         plt.title(f'{sector_name} - Density Difference (Company - Competition) for Top Occupations')
         plt.legend()
         plt.tight_layout()
-        plt.show()
+        # Don't show the plot, let the calling function save it
 
     @staticmethod
     def plot_density_difference_ratio_company(my_company_df: pd.DataFrame,
@@ -487,7 +488,7 @@ class JobsGapVisualizer:
         plt.title(f'{sector_name} - Relative Density Difference (w.r.t. Competition) for Top Occupations')
         plt.legend()
         plt.tight_layout()
-        plt.show()
+        # Don't show the plot, let the calling function save it
 
 
 class SkillsGapVisualizer:
@@ -538,7 +539,7 @@ class SkillsGapVisualizer:
         plt.xlabel('Skills')
         plt.ylabel('Probability')
         plt.tight_layout()
-        plt.show()
+        # Don't show the plot, let the calling function save it
     
     @staticmethod
     def create_skills_radar_plot(sorted_my_ad_df: pd.DataFrame,
@@ -600,8 +601,8 @@ class SkillsGapVisualizer:
             title='Skills Comparison: My Job Ad vs Sector Average'
         )
         
-        # Show the plot
-        fig.show()
+        # Return the figure (don't show it)
+        return fig
     
     @staticmethod
     def create_skills_treemap(renamed_sorted_normalized_df: pd.DataFrame, 
@@ -664,5 +665,5 @@ class SkillsGapVisualizer:
                         title='Normalized Skills Comparison: My Job Ad vs Sector Average',
                         color='Value', color_continuous_scale='RdBu')
         
-        # Show the plot
-        fig.show() 
+        # Return the figure (don't show it)
+        return fig 

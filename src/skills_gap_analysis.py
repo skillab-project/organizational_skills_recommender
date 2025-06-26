@@ -210,7 +210,7 @@ class SkillsGapAnalyzer:
             print(f"Error loading data: {e}")
             return None
     
-    def aggregate_skills_data(self) -> pd.DataFrame:
+    def aggregate_skills_data(self, merged_df: pd.DataFrame = None) -> pd.DataFrame:
         """
         Sum all skills columns across job postings to get aggregated skills data.
         
