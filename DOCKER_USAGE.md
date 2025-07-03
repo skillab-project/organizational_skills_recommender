@@ -21,6 +21,8 @@ cd organizational_skills_recommender
 # Build the Docker image
 docker build -t organizational-skills-recommender .
 
+# docker build -t your-image-name:tag .
+
 # Or using docker-compose
 docker-compose build
 ```

@@ -8,8 +8,8 @@ matplotlib>=3.4.0
 seaborn>=0.11.0
 plotly>=5.0.0
 
-# Computer vision (used in some analysis modules)
-opencv-python>=4.5.0
+# Computer vision (used in some analysis modules) - HEADLESS VERSION
+opencv-python-headless>=4.5.0
 
 # Jupyter and notebook support
 jupyter>=1.0.0
