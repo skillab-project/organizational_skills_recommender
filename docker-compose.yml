@@ -1,19 +1,50 @@
+version: '3.8'
 
 services:
     organizational-skills-recommender:
-        image: ${DOCKER_REG}${DOCKER_REPO}${APP_NAME}:${DOCKER_TAG}
-        container_name: ${APP_NAME}
         build:
             context: .
+            dockerfile: Dockerfile
+        image: organizational-skills-recommender:latest
+        container_name: organizational-skills-recommender
         volumes:
-            - "./Data:/Data"
+            - ./Data:/app/Data:ro
+            - ./outputs:/app/outputs:rw
+            - ./organizational_skills_recommender:/app/organizational_skills_recommender:rw
         ports:
             - "8000:8000"
             - "8001:8001"
-        environment: 
-            DB_FILE_PATH: /Data
-            SQLITE_DB_PATH: /Data
-            PYTHONPATH: /organizational_skills_recommender
-        command: ["gunicorn", "-w", "4", "-b", "0.0.0.0", "--access-logfile=-", "app:create_app()"]
-        labels:
-            io.portainer.accesscontrol.teams: skillab-all
+        environment:
+            - PYTHONPATH=/app/organizational_skills_recommender
+            - MPLBACKEND=Agg
+        working_dir: /app
+        # Keep container running for interactive use
+        stdin_open: true
+        tty: true
+        command: /bin/bash
+
+    # Jupyter service for interactive analysis
+    jupyter:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: organizational-skills-recommender:latest
+        container_name: organizational-skills-jupyter
+        ports:
+            - "8888:8888"
+        volumes:
+            - ./Data:/app/Data:ro
+            - ./outputs:/app/outputs:rw
+            - ./organizational_skills_recommender:/app/organizational_skills_recommender:rw
+        environment:
+            - PYTHONPATH=/app/organizational_skills_recommender
+            - JUPYTER_ENABLE_LAB=yes
+        working_dir: /app
+        command: >
+            jupyter lab
+            --ip=0.0.0.0
+            --port=8888
+            --no-browser
+            --allow-root
+                         --NotebookApp.token=''
+             --NotebookApp.password=''
