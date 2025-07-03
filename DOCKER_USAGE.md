@@ -65,7 +65,7 @@ docker-compose up jupyter
 docker run --rm -p 8888:8888 \
   -v $(pwd)/Data:/app/Data:ro \
   -v $(pwd)/outputs:/app/outputs:rw \
-  -v $(pwd)/src:/app/src:rw \
+  -v $(pwd)/organizational_skills_recommender:/app/organizational_skills_recommender:rw \
   organizational-skills-recommender \
   jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root --NotebookApp.token=''
 ```
@@ -85,7 +85,7 @@ docker run --rm \
   -v $(pwd)/Data:/app/Data:ro \
   -v $(pwd)/outputs:/app/outputs:rw \
   organizational-skills-recommender \
-  python src/main_skills_gap_analysis.py
+  python organizational_skills_recommender/main_skills_gap_analysis.py
 ```
 
 ### 4. Jobs Gap Analysis
@@ -101,7 +101,7 @@ docker run --rm \
   -v $(pwd)/Data:/app/Data:ro \
   -v $(pwd)/outputs:/app/outputs:rw \
   organizational-skills-recommender \
-  python src/main_jobs_gap_analysis.py
+  python organizational_skills_recommender/main_jobs_gap_analysis.py
 ```
 
 ### 5. LLM Inference
@@ -118,7 +118,7 @@ docker run --rm \
   -v $(pwd)/Data:/app/Data:ro \
   -v $(pwd)/outputs:/app/outputs:rw \
   organizational-skills-recommender \
-  python src/main_llm_inference.py
+  python organizational_skills_recommender/main_llm_inference.py
 ```
 
 ## 🔧 Configuration
@@ -143,7 +143,7 @@ The Docker setup uses several volume mounts:
 |-----------|----------------|---------|---------|
 | `./Data` | `/app/Data` | Input data files | Read-only |
 | `./outputs` | `/app/outputs` | Analysis outputs | Read-write |
-| `./src` | `/app/src` | Source code (Jupyter) | Read-write |
+| `./organizational_skills_recommender` | `/app/organizational_skills_recommender` | Source code (Jupyter) | Read-write |
 | `./configs` | `/app/configs` | Custom configurations | Read-only |
 
 ### Custom Data Directory
@@ -156,7 +156,7 @@ docker run --rm \
   -v /path/to/your/data:/app/Data:ro \
   -v $(pwd)/outputs:/app/outputs:rw \
   organizational-skills-recommender \
-  python src/main_skills_gap_analysis.py
+  python organizational_skills_recommender/main_skills_gap_analysis.py
 ```
 
 ## 🎯 Common Use Cases
@@ -184,7 +184,7 @@ ls -la outputs/
 docker-compose up -d jupyter
 
 # Open browser to http://localhost:8888
-# Navigate to /app/src/ for notebooks
+# Navigate to /app/organizational_skills_recommender/ for notebooks
 ```
 
 ### 3. Custom Analysis Script
@@ -223,7 +223,7 @@ docker run --rm --gpus all \
   -v $(pwd)/Data:/app/Data:ro \
   -v $(pwd)/outputs:/app/outputs:rw \
   organizational-skills-recommender \
-  python src/main_llm_inference.py
+  python organizational_skills_recommender/main_llm_inference.py
 ```
 
 ## 🐛 Troubleshooting
@@ -264,7 +264,7 @@ docker run --rm -it \
   -v $(pwd)/Data:/app/Data:ro \
   -v $(pwd)/outputs:/app/outputs:rw \
   organizational-skills-recommender \
-  python -u -m pdb src/main_skills_gap_analysis.py
+  python -u -m pdb organizational_skills_recommender/main_skills_gap_analysis.py
 ```
 
 ### Check Container Logs

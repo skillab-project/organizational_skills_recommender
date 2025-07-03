@@ -37,10 +37,10 @@ Additional requirements for LLM inference:
 
 ## Project Structure
 
-The `src/` directory contains all the main analysis and visualization modules:
+The `organizational_skills_recommender/` directory contains all the main analysis and visualization modules:
 
 ```
-src/
+organizational_skills_recommender/
 ├── jobs_gap_analysis_notebook.ipynb      # Main jobs analysis notebook
 ├── skills_gap_analysis_notebook.ipynb    # Main skills analysis notebook
 ├── main_jobs_gap_analysis.py            # Jobs gap analysis main script
@@ -202,7 +202,7 @@ These scripts demonstrate various ways to use the main analysis classes with dif
 
 **Quick Start Example:**
 ```bash
-cd src
+cd organizational_skills_recommender
 python main_jobs.py     # Runs jobs gap analysis with pre-configured settings
 python main_skills.py   # Runs skills gap analysis with pre-configured settings
 ```
@@ -477,7 +477,7 @@ success = analysis.run_complete_analysis()
 
 1. **Open the main jobs analysis notebook:**
    ```bash
-   jupyter notebook src/jobs_gap_analysis_notebook.ipynb
+   jupyter notebook organizational_skills_recommender/jobs_gap_analysis_notebook.ipynb
    ```
 
 2. **Configure your analysis parameters:**
@@ -492,7 +492,7 @@ success = analysis.run_complete_analysis()
 
 1. **Open the main skills analysis notebook:**
    ```bash
-   jupyter notebook src/skills_gap_analysis_notebook.ipynb
+   jupyter notebook organizational_skills_recommender/skills_gap_analysis_notebook.ipynb
    ```
 
 2. **Configure file loading:**
@@ -538,7 +538,7 @@ visualizer.create_analysis_dashboard(analyzer, 'Your Sector Name')
 ### Visualization Configuration
 
 For detailed information about all available visualization options and configuration examples, see:
-- **`src/README_visualization_options.md`**: Comprehensive guide to visualization configuration
+- **`organizational_skills_recommender/README_visualization_options.md`**: Comprehensive guide to visualization configuration
 - Contains examples for all possible visualization combinations
 - Explains how to customize analysis parameters
 - Provides templates for common use cases

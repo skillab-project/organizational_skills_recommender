@@ -67,7 +67,7 @@ analysis.run_complete_analysis()
 Run the example script to see different usage patterns:
 
 ```bash
-cd src
+cd organizational_skills_recommender
 python example_usage.py
 ```
 
@@ -83,7 +83,7 @@ This will show you:
 Run the main script directly:
 
 ```bash
-cd src
+cd organizational_skills_recommender
 python main_skills_gap_analysis.py
 ```
 

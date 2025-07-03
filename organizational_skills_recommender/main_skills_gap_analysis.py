@@ -704,8 +704,8 @@ def main():
     """
     # Check if running from correct directory
     if not os.path.exists("skills_gap_analysis.py"):
-        print("⚠️ Please run this script from the src/ directory")
-        print("   Example: cd src && python main_skills_gap_analysis.py")
+        print("⚠️ Please run this script from the organizational_skills_recommender/ directory")
+        print("   Example: cd organizational_skills_recommender && python main_skills_gap_analysis.py")
         return
     
     print("🚀 SKILLS GAP ANALYSIS SCRIPT")

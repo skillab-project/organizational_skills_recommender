@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-Main Skills Script for Skills Gap Analysis
+Main Jobs Script for Jobs Gap Analysis
 
-This script demonstrates different ways to use the MainSkillsGapAnalysis class
+This script demonstrates different ways to use the MainJobsGapAnalysis class
 with various visualization options.
 """
 
-from main_skills_gap_analysis import MainSkillsGapAnalysis
+from main_jobs_gap_analysis import MainJobsGapAnalysis
 
 def example_all_visualizations():
     """Example: Generate all visualizations."""
     print("🎨 Example 1: Generating ALL visualizations")
     print("=" * 50)
     
-    analysis = MainSkillsGapAnalysis(output_dir="../visualizations_all")
+    analysis = MainJobsGapAnalysis(output_dir="../visualizations_jobs_all")
     analysis.print_available_visualizations()
     success = analysis.run_complete_analysis()
     
@@ -31,8 +31,8 @@ def example_selected_visualizations(selected_viz):
     print(f"\n🎯 Example 2: Generating SELECTED visualizations {selected_viz}")
     print("=" * 60)
     
-    analysis = MainSkillsGapAnalysis(
-        output_dir="../visualizations_selected", 
+    analysis = MainJobsGapAnalysis(
+        output_dir="../visualizations_jobs_selected", 
         visualizations_to_create=selected_viz
     )
     analysis.print_available_visualizations()
@@ -49,8 +49,8 @@ def example_single_visualization():
     print("=" * 55)
     
     single_viz = ['bubble']
-    analysis = MainSkillsGapAnalysis(
-        output_dir="../visualizations_bubble", 
+    analysis = MainJobsGapAnalysis(
+        output_dir="../visualizations_jobs_bubble", 
         visualizations_to_create=single_viz
     )
     analysis.print_available_visualizations()
@@ -63,12 +63,12 @@ def example_single_visualization():
 
 def example_comparison_visualizations():
     """Example: Generate comparison-focused visualizations."""
-    print("\n📊 Example 4: Generating COMPARISON visualizations (differences + unique)")
+    print("\n📊 Example 4: Generating COMPARISON visualizations (differences + histogram)")
     print("=" * 65)
     
-    comparison_viz = ['differences', 'unique']
-    analysis = MainSkillsGapAnalysis(
-        output_dir="../visualizations_comparison", 
+    comparison_viz = ['differences', 'histogram']
+    analysis = MainJobsGapAnalysis(
+        output_dir="../visualizations_jobs_comparison", 
         visualizations_to_create=comparison_viz
     )
     analysis.print_available_visualizations()
@@ -79,13 +79,31 @@ def example_comparison_visualizations():
     else:
         print("❌ Analysis failed.")
 
+def example_dashboard_only():
+    """Example: Generate only the comprehensive dashboard."""
+    print("\n📈 Example 5: Generating DASHBOARD visualization only")
+    print("=" * 55)
+    
+    dashboard_viz = ['dashboard']
+    analysis = MainJobsGapAnalysis(
+        output_dir="../visualizations_jobs_dashboard", 
+        visualizations_to_create=dashboard_viz
+    )
+    analysis.print_available_visualizations()
+    success = analysis.run_complete_analysis()
+    
+    if success:
+        print("✅ Dashboard created successfully!")
+    else:
+        print("❌ Analysis failed.")
+
 def list_available_options():
     """Show all available visualization options."""
     print("\n📋 Available Visualization Options:")
     print("=" * 40)
     
     # Create a temporary instance to access the available visualizations
-    temp_analysis = MainSkillsGapAnalysis(output_dir="../temp_visualizations")
+    temp_analysis = MainJobsGapAnalysis(output_dir="../temp_visualizations")
     
     print("Available options:")
     for key, description in temp_analysis.available_visualizations.items():
@@ -93,13 +111,13 @@ def list_available_options():
     
     print("\n💡 Usage Examples:")
     print("1. Single visualization:")
-    print("   analysis = MainSkillsGapAnalysis(visualizations_to_create=['histogram'])")
+    print("   analysis = MainJobsGapAnalysis(visualizations_to_create=['histogram'])")
     
     print("\n2. Multiple visualizations:")
-    print("   analysis = MainSkillsGapAnalysis(visualizations_to_create=['histogram', 'radar', 'bubble'])")
+    print("   analysis = MainJobsGapAnalysis(visualizations_to_create=['histogram', 'radar', 'bubble'])")
     
     print("\n3. All visualizations (default):")
-    print("   analysis = MainSkillsGapAnalysis()")
+    print("   analysis = MainJobsGapAnalysis()")
 
 def interactive_selection():
     """Allow user to interactively select visualizations."""
@@ -107,7 +125,7 @@ def interactive_selection():
     print("=" * 40)
     
     # Create a temporary instance to access the available visualizations
-    temp_analysis = MainSkillsGapAnalysis()
+    temp_analysis = MainJobsGapAnalysis()
     available_viz = temp_analysis.available_visualizations
     
     print("Available visualizations:")
@@ -136,8 +154,8 @@ def interactive_selection():
     print(f"\n✅ Selected visualizations: {selected_viz}")
     
     # Create and run analysis
-    analysis = MainSkillsGapAnalysis(
-        output_dir="../visualizations_interactive",
+    analysis = MainJobsGapAnalysis(
+        output_dir="../visualizations_jobs_interactive",
         visualizations_to_create=selected_viz
     )
     
@@ -156,11 +174,11 @@ def interactive_selection():
 
 def custom_selection_example():
     """Example: Allow user to specify custom visualization selection."""
-    print("\n🛠️ Example 5: Custom Visualization Selection")
+    print("\n🛠️ Example 6: Custom Visualization Selection")
     print("=" * 50)
     
     # Show available options
-    temp_analysis = MainSkillsGapAnalysis()
+    temp_analysis = MainJobsGapAnalysis()
     print("Available visualizations:")
     for key, description in temp_analysis.available_visualizations.items():
         print(f"  • {key}: {description}")
@@ -195,7 +213,7 @@ def show_all_default_selection_options():
     print("=" * 50)
     
     # Get available visualizations
-    temp_analysis = MainSkillsGapAnalysis()
+    temp_analysis = MainJobsGapAnalysis()
     available_viz = temp_analysis.available_visualizations
     
     print("🎯 Single Visualization Options:")
@@ -206,12 +224,13 @@ def show_all_default_selection_options():
     combinations = [
         (['histogram', 'radar'], "Basic Overview - Distribution + Comparison"),
         (['bubble', 'treemap'], "Visual Impact - Interactive Charts"),
-        (['differences', 'unique'], "Gap Analysis - Focus on Differences"),
+        (['differences', 'histogram'], "Gap Analysis - Focus on Differences"),
         (['histogram', 'differences'], "Quick Analysis - Distribution + Gaps"),
         (['radar', 'bubble', 'treemap'], "Presentation Ready - All Interactive"),
         (['histogram', 'radar', 'differences'], "Comprehensive Overview"),
-        (['bubble', 'differences', 'unique'], "Detailed Gap Analysis"),
-        (['histogram', 'bubble', 'differences', 'unique'], "Complete Analysis (no radar/treemap)"),
+        (['bubble', 'differences', 'dashboard'], "Detailed Gap Analysis"),
+        (['histogram', 'bubble', 'differences'], "Complete Analysis (no radar/treemap)"),
+        (['dashboard'], "Dashboard Only - All-in-One View"),
     ]
     
     for combo, description in combinations:
@@ -236,15 +255,15 @@ def example_all_default_selections():
         "Single - Bubble": ['bubble'],
         "Single - Treemap": ['treemap'],
         "Single - Differences": ['differences'],
-        "Single - Unique": ['unique'],
+        "Single - Dashboard": ['dashboard'],
         "Basic Overview": ['histogram', 'radar'],
         "Visual Impact": ['bubble', 'treemap'],
-        "Gap Analysis": ['differences', 'unique'],
+        "Gap Analysis": ['differences', 'histogram'],
         "Quick Analysis": ['histogram', 'differences'],
         "Interactive Charts": ['radar', 'bubble', 'treemap'],
         "Comprehensive": ['histogram', 'radar', 'differences'],
-        "Complete Analysis": ['histogram', 'bubble', 'differences', 'unique'],
-        "All Visualizations": ['histogram', 'radar', 'bubble', 'treemap', 'differences', 'unique']
+        "Complete Analysis": ['histogram', 'bubble', 'differences', 'dashboard'],
+        "All Visualizations": ['histogram', 'radar', 'bubble', 'treemap', 'differences', 'dashboard']
     }
     
     print("Available default_selection combinations:")
@@ -273,21 +292,109 @@ def example_all_default_selections():
         except ValueError:
             print("❌ Please enter a valid number or 'all'.")
 
+def example_sector_analysis():
+    """Example: Analyze different sectors with various parameters."""
+    print("\n🏢 Example 7: SECTOR-SPECIFIC ANALYSIS")
+    print("=" * 50)
+    
+    # Different sector examples
+    sector_examples = [
+        {
+            "sector": "Computer Programming And Consultancy",
+            "company_size": 15,
+            "n_occupations": 10,
+            "viz": ['histogram', 'differences']
+        },
+        {
+            "sector": "Other Professional, Scientific And Technical Activities",
+            "company_size": 20,
+            "n_occupations": 8,
+            "viz": ['bubble', 'treemap']
+        },
+        {
+            "sector": "Information Service Activities",
+            "company_size": 10,
+            "n_occupations": 12,
+            "viz": ['radar', 'dashboard']
+        }
+    ]
+    
+    print("Available sector analysis examples:")
+    for i, example in enumerate(sector_examples, 1):
+        print(f"{i}. {example['sector']}")
+        print(f"   Company size: {example['company_size']}, Occupations: {example['n_occupations']}")
+        print(f"   Visualizations: {example['viz']}")
+        print()
+    
+    choice = input("Select a sector to analyze (1-3) or 'custom': ").strip().lower()
+    
+    if choice in ['1', '2', '3']:
+        idx = int(choice) - 1
+        example = sector_examples[idx]
+        
+        print(f"\n🎯 Running analysis for: {example['sector']}")
+        
+        analysis = MainJobsGapAnalysis(
+            output_dir=f"../visualizations_jobs_sector_{idx+1}",
+            visualizations_to_create=example['viz'],
+            sector_name=example['sector'],
+            company_size=example['company_size'],
+            n_occupations=example['n_occupations']
+        )
+        
+        success = analysis.run_complete_analysis()
+        
+        if success:
+            print(f"✅ Sector analysis completed successfully!")
+        else:
+            print("❌ Analysis failed.")
+            
+    elif choice == 'custom':
+        print("\n🛠️ Custom Sector Analysis")
+        sector = input("Enter sector name: ").strip()
+        company_size = input("Enter company size (default 15): ").strip() or "15"
+        n_occupations = input("Enter number of occupations (default 10): ").strip() or "10"
+        
+        try:
+            company_size = int(company_size)
+            n_occupations = int(n_occupations)
+            
+            analysis = MainJobsGapAnalysis(
+                output_dir="../visualizations_jobs_custom",
+                sector_name=sector,
+                company_size=company_size,
+                n_occupations=n_occupations
+            )
+            
+            success = analysis.run_complete_analysis()
+            
+            if success:
+                print(f"✅ Custom sector analysis completed successfully!")
+            else:
+                print("❌ Analysis failed.")
+                
+        except ValueError:
+            print("❌ Invalid input for company size or number of occupations.")
+    else:
+        print("❌ Invalid choice.")
+
 def main():
     """Main function to run examples."""
-    print("🎨 SKILLS GAP ANALYSIS - USAGE EXAMPLES")
+    print("🎨 JOBS GAP ANALYSIS - USAGE EXAMPLES")
     print("=" * 50)
     
     print("\nSelect an example to run:")
     print("1. Generate ALL visualizations")
-    print("2. Generate SELECTED visualizations (histogram + radar)")
+    print("2. Generate SELECTED visualizations (histogram + differences)")
     print("3. Generate SINGLE visualization (bubble chart)")
-    print("4. Generate COMPARISON visualizations (differences + unique)")
-    print("5. List available options")
-    print("6. Interactive selection")
-    print("7. Custom selection example")
-    print("8. Show all default_selection options")
-    print("9. Test all default_selection combinations")
+    print("4. Generate COMPARISON visualizations (differences + histogram)")
+    print("5. Generate DASHBOARD visualization only")
+    print("6. List available options")
+    print("7. Interactive selection")
+    print("8. Custom selection example")
+    print("9. Show all default_selection options")
+    print("10. Test all default_selection combinations")
+    print("11. Sector-specific analysis examples")
     print("0. Exit")
     
     # Set the choice directly instead of using input
@@ -301,34 +408,34 @@ def main():
         # DEFAULT SELECTION OPTIONS - Choose any combination:
         
         # 🎯 SINGLE VISUALIZATION OPTIONS:
-        # default_selection = ['histogram']    # Skills Distribution Histogram
-        # default_selection = ['radar']        # Skills Radar Plot
-        # default_selection = ['bubble']       # Skills Bubble Chart
-        # default_selection = ['treemap']      # Skills Treemap
-        # default_selection = ['differences']  # Skills Weight Differences
-        # default_selection = ['unique']       # Unique Skills Analysis
+        # default_selection = ['histogram']    # Occupation Distribution Histogram
+        # default_selection = ['radar']        # Occupation Radar Plot
+        # default_selection = ['bubble']       # Occupation Bubble Chart
+        # default_selection = ['treemap']      # Occupation Treemap
+        # default_selection = ['differences']  # Occupation Density Differences
+        # default_selection = ['dashboard']    # Comprehensive Analysis Dashboard
         
         # 🎯 POPULAR COMBINATIONS:
         # default_selection = ['histogram', 'radar']              # Basic Overview
         # default_selection = ['bubble', 'treemap']               # Visual Impact
-        # default_selection = ['differences', 'unique']           # Gap Analysis
+        # default_selection = ['differences', 'histogram']        # Gap Analysis
         # default_selection = ['histogram', 'differences']        # Quick Analysis
         # default_selection = ['radar', 'bubble', 'treemap']      # Presentation Ready
-        # default_selection = ['histogram', 'radar', 'differences']  # Comprehensive
-        # default_selection = ['bubble', 'differences', 'unique'] # Detailed Gap Analysis
+        # default_selection = ['histogram', 'radar', 'differences'] # Comprehensive
+        # default_selection = ['bubble', 'differences', 'dashboard'] # Detailed Gap Analysis
         
         # 🎯 COMPLETE SET:
-        # default_selection = ['histogram', 'radar', 'bubble', 'treemap', 'differences', 'unique']  # All
+        # default_selection = ['histogram', 'radar', 'bubble', 'treemap', 'differences', 'dashboard']  # All
         
         # Currently using:
-        default_selection = ['differences']  # Basic Overview
+        default_selection = ['differences']  # Gap Analysis Focus
         
         print(f"\n💡 Current default_selection: {default_selection}")
-        print("💡 See option 8 to view all possible combinations")
+        print("💡 See option 9 to view all possible combinations")
         
-        # Create analysis with output directory outside of src
-        analysis = MainSkillsGapAnalysis(
-            output_dir="../visualizations_selected", 
+        # Create analysis with output directory outside of organizational_skills_recommender
+        analysis = MainJobsGapAnalysis(
+            output_dir="../visualizations_jobs_selected", 
             visualizations_to_create=default_selection
         )
         analysis.print_available_visualizations()
@@ -344,17 +451,21 @@ def main():
     elif choice == '4':
         example_comparison_visualizations()
     elif choice == '5':
-        list_available_options()
+        example_dashboard_only()
     elif choice == '6':
-        interactive_selection()
+        list_available_options()
     elif choice == '7':
-        custom_selection_example()
+        interactive_selection()
     elif choice == '8':
-        show_all_default_selection_options()
+        custom_selection_example()
     elif choice == '9':
+        show_all_default_selection_options()
+    elif choice == '10':
         example_all_default_selections()
+    elif choice == '11':
+        example_sector_analysis()
     else:
-        print("❌ Invalid choice. Please select 0-9.")
+        print("❌ Invalid choice. Please select 0-11.")
 
 if __name__ == "__main__":
     main() 
