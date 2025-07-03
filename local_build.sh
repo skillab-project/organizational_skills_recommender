@@ -11,9 +11,13 @@ docker rm -f organizational-skills-recommender
 docker image rm -f organizational-skills-recommender-image
 
 # Build image
-docker build -t organizational-skills-recommender-image .
+docker build -t organizational-skills-recommender .
 
 # # Run container
+docker run -it organizational-skills-recommender /bin/bash
+
+
+
 # docker run -d -p 8080:8080 --name keycloak-container --network keycloak-react-network  keycloak-image start-dev
 
 # Run container

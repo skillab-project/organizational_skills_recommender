@@ -1,4 +1,4 @@
-version: "3.8"
+
 services:
     organizational-skills-recommender:
         image: ${DOCKER_REG}${DOCKER_REPO}${APP_NAME}:${DOCKER_TAG}
@@ -6,13 +6,13 @@ services:
         build:
             context: .
         volumes:
-            - "./Data:/data"
+            - "./Data:/Data"
         ports:
             - "8000:8000"
             - "8001:8001"
         environment: 
-            DB_FILE_PATH: /data
-            SQLITE_DB_PATH: /data
+            DB_FILE_PATH: /Data
+            SQLITE_DB_PATH: /Data
             PYTHONPATH: /organizational_skills_recommender
         command: ["gunicorn", "-w", "4", "-b", "0.0.0.0", "--access-logfile=-", "app:create_app()"]
         labels:
