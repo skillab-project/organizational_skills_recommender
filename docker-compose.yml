@@ -11,9 +11,6 @@ services:
             - ./Data:/app/Data:ro
             - ./outputs:/app/outputs:rw
             - ./organizational_skills_recommender:/app/organizational_skills_recommender:rw
-        ports:
-            - "8000:8000"
-            - "8001:8001"
         environment:
             - PYTHONPATH=/app/organizational_skills_recommender
             - MPLBACKEND=Agg
@@ -46,5 +43,5 @@ services:
             --port=8888
             --no-browser
             --allow-root
-                         --NotebookApp.token=''
-             --NotebookApp.password=''
+            --NotebookApp.token=''
+            --NotebookApp.password=''

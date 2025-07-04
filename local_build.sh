@@ -17,14 +17,12 @@ docker build -t organizational-skills-recommender .
 # docker run -it organizational-skills-recommender /bin/bash
 
 #RUN CONTAINER. To mount the Data dir (mounts it outside the container)
+
+# docker run -v [full/path/to/external/dir]:[full/path/to/dir/inside/the/container] -it  organizational-skills-recommender /bin/bash
 docker run -v ~/temp/Data:/organizational_skills_recommender/Data -it  organizational-skills-recommender /bin/bash
 
 
 
-# docker run -d -p 8080:8080 --name keycloak-container --network keycloak-react-network  keycloak-image start-dev
-
-# Run container
-# docker run -d -p 8080:8080 --name organizational-skills-recommender-container --network keycloak-react-network -v ./realm-export.json:/opt/keycloak/data/import/realm-export.json keycloak-image start-dev --import-realm
 
 
 
