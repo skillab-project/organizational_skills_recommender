@@ -4,38 +4,70 @@
 # *** Run Functional tests ***
 # ****************************
 
-HOST_URL=$1
-echo $HOST_URL
+echo "*** Testing Organizational Skills Recommender Analysis Tools ***"
 
-# *** Test #1: Check the simple API call
-responseCode=$(curl -s -o /dev/null -I -w "%{http_code}"  ${HOST_URL})
-if [[ ${responseCode} != 200 ]]; then
-    echo "Response code: $responseCode"
-    echo "*** Organizational Skills Recommender API is not running"
+# *** Test #1: Check if Docker container is running
+CONTAINER_NAME="organizational-skills-recommender"
+if ! docker ps | grep -q $CONTAINER_NAME; then
+    echo "*** ERROR: Container $CONTAINER_NAME is not running"
+    exit 1
+fi
+echo "✅ Container is running"
+
+# *** Test #2: Test Python module imports
+echo "*** Testing Python module imports ***"
+docker exec $CONTAINER_NAME python -c "
+import sys
+sys.path.append('/app/organizational_skills_recommender')
+
+try:
+    from main_skills_gap_analysis import MainSkillsGapAnalysis
+    print('✅ MainSkillsGapAnalysis imported successfully')
+except ImportError as e:
+    print('❌ Failed to import MainSkillsGapAnalysis:', e)
+    exit(1)
+
+try:
+    from main_jobs_gap_analysis import MainJobsGapAnalysis
+    print('✅ MainJobsGapAnalysis imported successfully')
+except ImportError as e:
+    print('❌ Failed to import MainJobsGapAnalysis:', e)
+    exit(1)
+
+try:
+    import pandas as pd
+    import matplotlib.pyplot as plt
+    import plotly.graph_objects as go
+    print('✅ All required data science libraries imported successfully')
+except ImportError as e:
+    print('❌ Failed to import required libraries:', e)
+    exit(1)
+"
+
+if [ $? -ne 0 ]; then
+    echo "*** Python module tests failed"
     exit 1
 fi
 
-# *** Test #2: Check the authors and books API
-responseCode=$(curl -s -o /dev/null -I -w "%{http_code}"  ${HOST_URL}/authors)
-if [[ ${responseCode} != 200 ]]; then
-    echo "Response code: $responseCode"
-    echo "*** Authors API was not found"
+# *** Test #3: Test Data directory accessibility
+echo "*** Testing Data directory accessibility ***"
+docker exec $CONTAINER_NAME test -d /app/Data
+if [ $? -ne 0 ]; then
+    echo "*** ERROR: Data directory not accessible in container"
     exit 1
 fi
+echo "✅ Data directory is accessible"
 
-responseCode=$(curl -s -o /dev/null -I -w "%{http_code}"  ${HOST_URL}/books)
-if [[ ${responseCode} != 200 ]]; then
-    echo "Response code: $responseCode"
-    echo "*** Books API was not found"
-    exit 1
+# *** Test #4: Test if Jupyter can be accessed (if jupyter service is running)
+if docker ps | grep -q "organizational-skills-jupyter"; then
+    echo "*** Testing Jupyter Lab accessibility ***"
+    JUPYTER_URL="localhost:8888"
+    responseCode=$(curl -s -o /dev/null -w "%{http_code}" http://${JUPYTER_URL}/lab)
+    if [[ ${responseCode} == 200 ]]; then
+        echo "✅ Jupyter Lab is accessible at http://${JUPYTER_URL}"
+    else
+        echo "⚠️  Jupyter Lab may not be fully ready (response code: $responseCode)"
+    fi
 fi
 
-# *** Test #3: Check the dummy POST API
-INPUT_DATA='{"project": "TERMINET", "wp": 7}'
-RECIEVED_DATA=$(curl -XPOST -H "Content-type:Application/json" -d "${INPUT_DATA}"  ${HOST_URL}/dummy)
-if [[ ${RECIEVED_DATA} != ${INPUT_DATA} ]]; then
-    echo "*** Organizational Skills Recommender POST API is not working properly"
-    exit 1
-fi
-
-echo "*** Functional tests were successful ***"
+echo "*** Functional tests completed successfully ***"
