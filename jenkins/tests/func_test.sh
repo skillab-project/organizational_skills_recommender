@@ -18,6 +18,7 @@ echo "✅ Container is running"
 echo "*** Testing Python module imports ***"
 docker exec $CONTAINER_NAME python -c "
 import sys
+import os
 sys.path.append('/organizational_skills_recommender')
 
 print('Current directory:', os.getcwd())
