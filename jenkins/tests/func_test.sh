@@ -18,7 +18,7 @@ echo "✅ Container is running"
 echo "*** Testing Python module imports ***"
 docker exec $CONTAINER_NAME python -c "
 import sys
-sys.path.append('/app/organizational_skills_recommender')
+sys.path.append('/organizational_skills_recommender')
 
 try:
     from main_skills_gap_analysis import MainSkillsGapAnalysis
