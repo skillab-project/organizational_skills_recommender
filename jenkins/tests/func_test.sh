@@ -50,6 +50,23 @@ try:
 except ImportError as e:
     print('❌ Failed to import required libraries:', e)
     exit(1)
+
+try:
+    from main_jobs import main as main_jobs
+    main_jobs()
+    print('✅ main_jobs function executed successfully')
+except ImportError as e:
+    print('❌ Failed to execute main_jobs function:', e)
+    exit(1)
+
+try:
+    from main_skills import main as main_skills
+    main_skills()
+    print('✅ main_skills function executed successfully')
+except ImportError as e:
+    print('❌ Failed to execute main_skills function:', e)
+    exit(1)
+
 "
 
 if [ $? -ne 0 ]; then
