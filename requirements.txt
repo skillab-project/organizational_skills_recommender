@@ -29,4 +29,7 @@ openai>=1.0.0
 
 # Additional utilities
 tqdm>=4.60.0
-requests>=2.25.0 
+requests>=2.25.0
+
+# Testing packages
+pytest>=7.0.0 
