@@ -20,7 +20,7 @@ docker exec $CONTAINER_NAME python -c "
 import sys
 sys.path.append('/organizational_skills_recommender')
 
-echo $(pwd)
+print('Current directory:', os.getcwd())
 try:
     from main_skills_gap_analysis import MainSkillsGapAnalysis
     print('✅ MainSkillsGapAnalysis imported successfully')
