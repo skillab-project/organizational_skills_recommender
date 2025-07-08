@@ -19,9 +19,12 @@ echo "*** Testing Python module imports ***"
 docker exec $CONTAINER_NAME python -c "
 import sys
 import os
-sys.path.append('/organizational_skills_recommender')
+sys.path.append('/organizational_skills_recommender/organizational_skills_recommender')
 
 print('Current directory:', os.getcwd())
+print('Files in current directory:')
+for item in os.listdir('.'):
+    print(' -', item)
 try:
     from main_skills_gap_analysis import MainSkillsGapAnalysis
     print('✅ MainSkillsGapAnalysis imported successfully')
