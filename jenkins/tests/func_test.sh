@@ -19,6 +19,9 @@ echo "*** Testing Python module imports ***"
 docker exec $CONTAINER_NAME python -c "
 import sys
 import os
+print('Files in base directory:')
+for item in os.listdir('.'):
+    print(' -', item)
 sys.path.append('/organizational_skills_recommender/organizational_skills_recommender')
 
 print('Current directory:', os.getcwd())
@@ -56,7 +59,7 @@ fi
 
 # *** Test #3: Test Data directory accessibility
 echo "*** Testing Data directory accessibility ***"
-docker exec $CONTAINER_NAME test -d /app/Data
+docker exec $CONTAINER_NAME test -d /Data
 if [ $? -ne 0 ]; then
     echo "*** ERROR: Data directory not accessible in container"
     exit 1
