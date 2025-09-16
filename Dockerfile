@@ -8,4 +8,6 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY . .
-EXPOSE 8002 8003
+EXPOSE 8012
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8012"]

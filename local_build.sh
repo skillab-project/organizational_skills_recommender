@@ -19,7 +19,9 @@ docker build -t organizational-skills-recommender .
 #RUN CONTAINER. To mount the Data dir (mounts it outside the container)
 
 # docker run -v [full/path/to/external/dir]:[full/path/to/dir/inside/the/container] -it  organizational-skills-recommender /bin/bash
-docker run -v ~/temp/Data:/organizational_skills_recommender/Data -it  organizational-skills-recommender /bin/bash
+# docker run -v ~/temp/Data:/organizational_skills_recommender/Data -it  organizational-skills-recommender /bin/bash
+
+docker run -d --name organizational-skills-recommender-container -p 8012:8012 organizational-skills-recommender
 
 
 
