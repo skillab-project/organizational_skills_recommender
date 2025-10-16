@@ -67,4 +67,5 @@ Desktop.ini
 *~
 
 # Rich Text Format files
-Notes.rtf
+Notes.rtfintegration/*.xlsx
+integration/kruft
