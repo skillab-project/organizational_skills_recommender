@@ -136,48 +136,12 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
         metadata_cols = ["id", "source_id", "location_code"]
         skill_cols = [col for col in skills_matrix_df.columns if col not in metadata_cols]
         
-        # Create sum dataframes with only skill columns
-        my_company_sum = my_company_df[skill_cols].sum().to_frame().T
-        competition_sum = competition_df[skill_cols].sum().to_frame().T
-
-        skills_level_dict = create_skills_level_dict()
-        my_company_sum = my_company_sum.rename(columns=lambda x: skills_level_dict.get(x[0], x))
-        
-        for i in [1,2,3]:
-            new_row = {key: value[i] for key, value in skills_level_dict.items()}
-            new_row_df = pd.DataFrame([new_row])
-            my_company_sum = pd.concat([my_company_sum, new_row_df], axis=0, ignore_index=True)
-        
-        # Insert at the beginning
-        my_company_sum.insert(0, 'SKILL LEVEL', ["sum", "skills_levels", "knowledge_levels", "traversal_levels"])
+        # Create aggregated dataframes using the external function
+        my_company_sum = create_aggregated_skills_dataframe(my_company_df, skill_cols)
+        competition_sum = create_aggregated_skills_dataframe(competition_df, skill_cols)
 
         logger.info(f"my_company aggregated sum shape: {my_company_sum.shape}")
         logger.info(f"competition aggregated sum shape: {competition_sum.shape}")
-        
-        # # Normalize the skill columns (divide by sum of row to get percentages)
-        # logger.info("Normalizing skill columns")
-        
-        # # Create normalized dataframes
-        # my_company_normalized = my_company_sum.copy()
-        # competition_normalized = competition_sum.copy()
-        
-        # # Calculate sum of all skills for normalization
-        # my_company_skills_sum = my_company_sum[skill_cols].sum(axis=1).iloc[0]
-        # competition_skills_sum = competition_sum[skill_cols].sum(axis=1).iloc[0]
-        
-        # logger.debug(f"my_company total skills count: {my_company_skills_sum}")
-        # logger.debug(f"competition total skills count: {competition_skills_sum}")
-        
-        # # Normalize (divide each skill by total sum)
-        # if my_company_skills_sum > 0:
-        #     my_company_normalized[skill_cols] = my_company_sum[skill_cols] / my_company_skills_sum
-        # else:
-        #     logger.warning("my_company has zero skills, skipping normalization")
-            
-        # if competition_skills_sum > 0:
-        #     competition_normalized[skill_cols] = competition_sum[skill_cols] / competition_skills_sum
-        # else:
-        #     logger.warning("competition has zero skills, skipping normalization")
         
         # # Save aggregated and normalized datasets
         my_company_sum_path = os.path.join(output_dir, "skills_matrix_my_company_sum.csv")
@@ -255,6 +219,41 @@ def create_skills_level_dict():
         raise
 
 
+def create_aggregated_skills_dataframe(df, skill_cols):
+    """
+    Create an aggregated dataframe with sum of skills and additional level rows.
+    
+    Args:
+        df (pd.DataFrame): Input dataframe with skill columns
+        skill_cols (list): List of skill column names to aggregate
+        
+    Returns:
+        pd.DataFrame: Aggregated dataframe with sum and level information
+    """
+    # Create sum dataframe with only skill columns
+    sum_df = df[skill_cols].sum().to_frame().T
+    
+    # Get skills level dictionary
+    skills_level_dict = create_skills_level_dict()
+    skills_level_dict = {k: v for (k, v) in skills_level_dict.items() if k in sum_df.columns}
+    
+    # Add rows for skills_levels, knowledge_levels, and traversal_levels
+    for i in [1, 2, 3]:
+        new_row = {key: value[i] for key, value in skills_level_dict.items()}
+        new_row_df = pd.DataFrame([new_row])
+        sum_df = pd.concat([sum_df, new_row_df], axis=0, ignore_index=True)
+    
+    # Rename columns to preferred labels
+    sum_df = sum_df.rename(columns=lambda x: skills_level_dict.get(x)[0])
+    
+    # Sort columns by sum values in descending order
+    sorted_columns = sum_df.iloc[0].sort_values(ascending=False).index
+    sum_df = sum_df[sorted_columns]
+    
+    # Insert SKILL LEVEL column at the beginning
+    sum_df.insert(0, 'SKILL LEVEL', ["sum", "skills_levels", "knowledge_levels", "traversal_levels"])
+    
+    return sum_df
 
 
 
