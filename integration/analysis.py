@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 
-def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", save=False, my_company_rows=20, load_files=True, create_visualizations=True):
+def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", save=False, my_company_rows=20, load_files=True, create_visualizations=True, n_skills=20):
     """
     Process job data and generate recommendations using LLM classification.
     
@@ -37,10 +37,13 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
         source_data (dict): Job data from SKILLAB Tracker API
         llm_output_file (str): Output filename for LLM classification results
         save (bool): Whether to save results to Excel file
-        my_company_rows (int): Number of rows to assign to "my_company" dataset (default: 50)
+        my_company_rows (int): Number of rows to assign to "my_company" dataset (default: 20)
+        load_files (bool): Whether to load existing files or regenerate (default: True)
+        create_visualizations (bool): Whether to create visualizations (default: True)
+        n_skills (int): Number of top skills to compare and visualize (default: 20)
         
     Returns:
-        DataFrame: LLM classification results
+        dict: Dictionary containing 'comparison', 'my_company_data', 'competition_data'
     """
     try:
         # Set up output directory
@@ -167,8 +170,8 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
             logger.info(f"Loaded my_company aggregated sum from: {my_company_sum_path}")
             logger.info(f"Loaded competition aggregated sum from: {competition_sum_path}")
         
-        skills_comparison = compare_skills(my_company_sum, competition_sum, n_skills=20)
-        logger.info(f"Skills comparison completed")
+        skills_comparison = compare_skills(my_company_sum, competition_sum, n_skills=n_skills)
+        logger.info(f"Skills comparison completed for top {n_skills} skills")
         
         # Create visualizations if requested
         if create_visualizations:
@@ -179,7 +182,7 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
                 my_company_df=my_company_sum,
                 competition_df=competition_sum,
                 output_dir=vis_output_dir,
-                n_skills=20,
+                n_skills=n_skills,
                 normalize=True,  # Normalize by default
                 plots_to_create=None  # Create all plots by default (or specify ['differences', 'unique', 'bar_chart', 'radar', 'bubble'])
             )
@@ -557,20 +560,57 @@ def visualize_skills_comparison(
         print("\n📊 Creating Top Skills Comparison Bar Chart...")
         plt.figure(figsize=(16, 10))
         
-        # Get top n skills from each
+        # Get top n_skills from each dataset
         my_skills = my_company_first_row.head(n_skills)
         comp_skills = competition_first_row.head(n_skills)
         
-        # Combine skills, maintaining order from my_skills first
+        print(f"  → My Company top {n_skills}: {len(my_skills)} skills")
+        print(f"  → Competition top {n_skills}: {len(comp_skills)} skills")
+        
+        # Create UNION: show all skills that are in top n_skills of EITHER dataset
+        # This maintains my_company's ordering and appends competition-only skills
         all_skills = list(my_skills.index)
-        # Add competition skills that aren't already in my_skills
         for skill in comp_skills.index:
             if skill not in all_skills:
                 all_skills.append(skill)
         
+        # Calculate and log overlap statistics
+        common_count = len(set(my_skills.index).intersection(set(comp_skills.index)))
+        only_company = len(set(my_skills.index) - set(comp_skills.index))
+        only_competition = len(set(comp_skills.index) - set(my_skills.index))
+        
+        print(f"  → Common (in both top {n_skills}): {common_count}")
+        print(f"  → Only in company top {n_skills}: {only_company}")
+        print(f"  → Only in competition top {n_skills}: {only_competition}")
+        print(f"  → Total bars in chart: {len(all_skills)} (union of both top {n_skills})")
+        
         # Get values for all skills
         my_values = [my_company_first_row.get(skill, 0) for skill in all_skills]
         comp_values = [competition_first_row.get(skill, 0) for skill in all_skills]
+        
+        # Print skills breakdown
+        print(f"\n  📋 Showing {len(all_skills)} skills (union of top {n_skills} from each):")
+        
+        # First 10 from company's top n_skills
+        print(f"\n  🔵 My Company's top {n_skills} (showing first 10):")
+        for i, skill in enumerate(list(my_skills.index)[:10], 1):
+            comp_val = competition_first_row.get(skill, 0)
+            my_val = my_company_first_row[skill]
+            in_comp_top = "✓" if skill in comp_skills.index else "✗"
+            print(f"     {i:2d}. {skill}: Company={my_val:.4f}, Comp={comp_val:.4f} [{in_comp_top}]")
+        
+        # Competition skills not in company's top n_skills
+        comp_only = [s for s in comp_skills.index if s not in my_skills.index]
+        if comp_only:
+            print(f"\n  🔴 Competition's top {n_skills} NOT in company's top {n_skills} ({len(comp_only)}):")
+            for i, skill in enumerate(comp_only[:5], 1):  # Show first 5
+                comp_val = competition_first_row[skill]
+                my_val = my_company_first_row.get(skill, 0)
+                print(f"     {i:2d}. {skill}: Company={my_val:.4f}, Comp={comp_val:.4f}")
+            if len(comp_only) > 5:
+                print(f"     ... and {len(comp_only) - 5} more")
+        
+        print(f"\n  [✓ = also in competition's top {n_skills}, ✗ = not in competition's top {n_skills}]")
         
         x = np.arange(len(all_skills))
         width = 0.35
@@ -578,9 +618,9 @@ def visualize_skills_comparison(
         plt.bar(x - width/2, my_values, width, label='My Company', alpha=0.8, color='blue', edgecolor='black')
         plt.bar(x + width/2, comp_values, width, label='Competition', alpha=0.8, color='red', edgecolor='black')
         
-        plt.xlabel('Skills', fontsize=12, fontweight='bold')
+        plt.xlabel('Skills (Company priority order, then Competition)', fontsize=12, fontweight='bold')
         plt.ylabel(y_label, fontsize=12, fontweight='bold')
-        plt.title(f'Top {n_skills} Skills Comparison', fontsize=14, fontweight='bold')
+        plt.title(f'Union of Top {n_skills} Skills from Each Dataset (n={len(all_skills)} total)', fontsize=14, fontweight='bold')
         plt.xticks(x, all_skills, rotation=45, ha='right', fontsize=10)
         plt.legend(fontsize=11)
         plt.grid(True, alpha=0.3, axis='y')
