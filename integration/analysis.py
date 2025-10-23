@@ -1,4 +1,10 @@
 import pandas as pd
+import numpy as np
+import os
+import glob
+from typing import Tuple, Dict, List, Optional, Union
+from sklearn.preprocessing import Normalizer
+import warnings
 import json
 import os
 import math
@@ -19,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 
 
-def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", save=False, my_company_rows=20):
+def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", save=False, my_company_rows=20, load_files=True):
     """
     Process job data and generate recommendations using LLM classification.
     
@@ -136,42 +142,36 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
         metadata_cols = ["id", "source_id", "location_code"]
         skill_cols = [col for col in skills_matrix_df.columns if col not in metadata_cols]
         
-        # Create aggregated dataframes using the external function
-        my_company_sum = create_aggregated_skills_dataframe(my_company_df, skill_cols)
-        competition_sum = create_aggregated_skills_dataframe(competition_df, skill_cols)
-
-        logger.info(f"my_company aggregated sum shape: {my_company_sum.shape}")
-        logger.info(f"competition aggregated sum shape: {competition_sum.shape}")
-        
-        # # Save aggregated and normalized datasets
+        # Define file paths
         my_company_sum_path = os.path.join(output_dir, "skills_matrix_my_company_sum.csv")
         competition_sum_path = os.path.join(output_dir, "skills_matrix_competition_sum.csv")
-        # my_company_norm_path = os.path.join(output_dir, "skills_matrix_my_company_normalized.csv")
-        # competition_norm_path = os.path.join(output_dir, "skills_matrix_competition_normalized.csv")
         
-        my_company_sum.to_csv(my_company_sum_path, index=False, encoding='utf-8')
-        competition_sum.to_csv(competition_sum_path, index=False, encoding='utf-8')
-        # my_company_normalized.to_csv(my_company_norm_path, index=False, encoding='utf-8')
-        # competition_normalized.to_csv(competition_norm_path, index=False, encoding='utf-8')
-        
-        # logger.info(f"Saved my_company sum to: {my_company_sum_path}")
-        # logger.info(f"Saved competition sum to: {competition_sum_path}")
-        # logger.info(f"Saved my_company normalized to: {my_company_norm_path}")
-        # logger.info(f"Saved competition normalized to: {competition_norm_path}")
-        
-        # Log sample of normalized data
-        # logger.debug(f"my_company normalized (first 5 skills):\n{my_company_normalized[skill_cols[:5]]}")
-        # logger.debug(f"competition normalized (first 5 skills):\n{competition_normalized[skill_cols[:5]]}")
+        if not load_files:
+            # Create aggregated dataframes using the external function
+            my_company_sum = create_aggregated_skills_dataframe(my_company_df, skill_cols)
+            competition_sum = create_aggregated_skills_dataframe(competition_df, skill_cols)
 
-
+            logger.info(f"my_company aggregated sum shape: {my_company_sum.shape}")
+            logger.info(f"competition aggregated sum shape: {competition_sum.shape}")
+            
+            # Save aggregated datasets
+            my_company_sum.to_csv(my_company_sum_path, index=False, encoding='utf-8')
+            competition_sum.to_csv(competition_sum_path, index=False, encoding='utf-8')
+        else:
+            my_company_sum = pd.read_csv(my_company_sum_path)
+            competition_sum = pd.read_csv(competition_sum_path)
+            logger.info(f"Loaded my_company aggregated sum from: {my_company_sum_path}")
+            logger.info(f"Loaded competition aggregated sum from: {competition_sum_path}")
         
-        # skills_data.to_csv(temp_skills_data, index=False, encoding='utf-8')
-        # logger.info(f"Saved skills data to: {temp_skills_data}")
+        skills_comparison = compare_skills(my_company_sum, competition_sum, n_skills=20)
+        logger.info(f"Skills comparison: {skills_comparison}")
         
-        # raw_data = df[["source_id", "title", "location", "description"]]
-        # raw_data.to_csv(temp_raw_data, index=False, encoding='utf-8')
-        # logger.info(f"Saved raw data to: {temp_raw_data}")
+        # # Save skills comparison to CSV
+        # skills_comparison_path = os.path.join(output_dir, "skills_comparison.csv")
+        # skills_comparison.to_csv(skills_comparison_path, index=False, encoding='utf-8')
+        # logger.info(f"Saved skills comparison to: {skills_comparison_path}")
         
+        return skills_comparison
 
 
         
@@ -256,6 +256,105 @@ def create_aggregated_skills_dataframe(df, skill_cols):
     return sum_df
 
 
+def compare_skills(sorted_my_ad_df: pd.DataFrame = None, 
+                    renamed_sorted_normalized_df: pd.DataFrame = None,
+                    n_skills: int = 10) -> Dict[str, pd.DataFrame]:
+    """
+    Compare top n skills between job ad and sector average using the approach from filtered_jobs_analysis.
+    
+    Args:
+        sorted_my_ad_df (pd.DataFrame, optional): Job ad skills data. If None, uses self.sorted_my_ad_df
+        renamed_sorted_normalized_df (pd.DataFrame, optional): Sector skills data. If None, uses self.renamed_sorted_normalized_df
+        n_skills (int): Number of top skills to compare
+        
+    Returns:
+        Dict containing DataFrames for common, only-in-ad, and only-in-sector skills
+    """
+
+        
+    if sorted_my_ad_df is None or renamed_sorted_normalized_df is None:
+        print("Both job ad and sector data must be processed first.")
+        return None
+    
+    # Get only the first row (sum row) and exclude 'SKILL LEVEL' column if present
+    my_ad_first_row = sorted_my_ad_df.iloc[0].copy()
+    sector_first_row = renamed_sorted_normalized_df.iloc[0].copy()
+    
+    # Remove 'SKILL LEVEL' column if it exists
+    if 'SKILL LEVEL' in my_ad_first_row.index:
+        my_ad_first_row = my_ad_first_row.drop('SKILL LEVEL')
+    if 'SKILL LEVEL' in sector_first_row.index:
+        sector_first_row = sector_first_row.drop('SKILL LEVEL')
+    
+    # Convert to numeric (handles string values from CSV)
+    my_ad_first_row = pd.to_numeric(my_ad_first_row, errors='coerce')
+    sector_first_row = pd.to_numeric(sector_first_row, errors='coerce')
+    
+    # Get skill columns (first n_skills)
+    my_ad_skills = my_ad_first_row.index[:n_skills]
+    sector_skills = sector_first_row.index[:n_skills]
+    
+    # Find common skills - well represented
+    common_columns = my_ad_skills.intersection(sector_skills)
+    print("Common skills:", common_columns)
+    
+    # Find columns unique to my company
+    only_in_my_company = my_ad_skills.difference(sector_skills)
+    print("\nSkills only in my job ad:", only_in_my_company)
+    
+    # Find columns unique to the sector - missing in my company
+    only_in_sector = sector_skills.difference(my_ad_skills)
+    print("\nMissing skills (only in sector):", only_in_sector)
+    
+    # Create results dictionary
+    results = {}
+    
+    # For common skills, calculate and sort by probability difference
+    if len(common_columns) > 0:  # Only create DataFrame if there are common skills
+        common_skills_diff = pd.DataFrame()
+        common_skills_diff['skill'] = common_columns
+        common_skills_diff['my_ad_prob'] = my_ad_first_row[common_columns].values
+        common_skills_diff['sector_prob'] = sector_first_row[common_columns].values
+        common_skills_diff['difference'] = common_skills_diff['my_ad_prob'] - common_skills_diff['sector_prob']
+        common_skills_diff = common_skills_diff.sort_values('difference', ascending=False)
+        
+        print("\nCommon skills sorted by probability difference:")
+        print(common_skills_diff)
+        results['common'] = common_skills_diff
+    else:
+        print("\nNo common skills found between the two distributions")
+        results['common'] = pd.DataFrame()
+    
+    # Skills only in job ad
+    if len(only_in_my_company) > 0:
+        only_ad_df = pd.DataFrame()
+        only_ad_df['skill'] = only_in_my_company
+        only_ad_df['my_ad_prob'] = my_ad_first_row[only_in_my_company].values
+        only_ad_df = only_ad_df.sort_values('my_ad_prob', ascending=False)
+        results['only_in_ad'] = only_ad_df
+    else:
+        results['only_in_ad'] = pd.DataFrame()
+    
+    # Skills only in sector (missing skills)
+    if len(only_in_sector) > 0:
+        only_sector_df = pd.DataFrame()
+        only_sector_df['skill'] = only_in_sector
+        only_sector_df['sector_prob'] = sector_first_row[only_in_sector].values
+        only_sector_df = only_sector_df.sort_values('sector_prob', ascending=False)
+        results['only_in_sector'] = only_sector_df
+    else:
+        results['only_in_sector'] = pd.DataFrame()
+    
+    # Print summary
+    print(f"\nSkills comparison summary (top {n_skills}):")
+    print(f"Common skills: {len(common_columns)}")
+    print(f"Skills only in job ad: {len(only_in_my_company)}")
+    print(f"Missing skills (only in sector): {len(only_in_sector)}")
+    
+    return results
+# ----------------- LLM Classification -----------------
+
+# -----------------
 
 def classify_jobs_with_llm(
     input_file,
