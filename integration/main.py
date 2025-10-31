@@ -1,18 +1,25 @@
+import argparse
 from typing import Union
 
 from fastapi import FastAPI
 
 from external_queries import api_get_jobs
-from analysis import recommend_jobs, preprocess_data
+from skills_analysis import preprocess_data as preprocess_skills_data
+from jobs_analysis import preprocess_data as preprocess_jobs_data
 
 app = FastAPI()
 
 
 @app.get("/get_recommendations/{item_id}")
-def get_jobs_recommendations(item_id: int, options: Union[str, None] = None):
-    #Here runs your code
-
-
+def get_jobs_recommendations(item_id: int, options: Union[str, None] = None, analysis_type: str = "skills"):
+    """
+    Get job recommendations with analysis.
+    
+    Args:
+        item_id: Item identifier
+        options: Additional options
+        analysis_type: Type of analysis to run - either "skills" or "jobs" (default: "skills")
+    """
     result = api_get_jobs(
             page=1,
             page_size=100,
@@ -23,21 +30,34 @@ def get_jobs_recommendations(item_id: int, options: Union[str, None] = None):
         )
     print("result: ", result.keys())
     
-    df = preprocess_data(result)
-    # df = recommend_jobs(result)
-    # with open("result.json", "w") as f:
-    #     import json
-
-    #     json.dump(result, f, indent=4)      
-    # return {"count" : result['count'], "data" : df.head()}
-
+    # Choose preprocessing function based on analysis_type
+    if analysis_type == "jobs":
+        df = preprocess_jobs_data(result)
+        print("Using jobs analysis")
+    elif analysis_type == "skills":
+        df = preprocess_skills_data(result)
+        print("Using skills analysis")
+    else:
+        raise ValueError(f"Invalid analysis type: {analysis_type}. Must be 'skills' or 'jobs'.")
+    
+    return {"count" : result['count'], "data" : df.head()}
 
 
 if __name__ == "__main__":
-    #if you want to run it locally without docker
-    data = get_jobs_recommendations(1)
+    # Parse command-line arguments
+    parser = argparse.ArgumentParser(description="Get job recommendations with analysis")
+    parser.add_argument("--item_id", type=int, default=1, help="Item identifier (default: 1)")
+    parser.add_argument("--options", type=str, default=None, help="Additional options (optional)")
+    parser.add_argument("--analysis_type", type=str, default="skills", 
+                        choices=["skills", "jobs"],
+                        help="Type of analysis to run - 'skills' or 'jobs' (default: skills)")
+    
+    args = parser.parse_args()
+    
+    # Run locally with parsed arguments
+    data = get_jobs_recommendations(args.item_id, args.options, args.analysis_type)
 
-    #otherwise:
+    # Otherwise, to run with uvicorn:
     # uvicorn main:app --host 0.0.0.0 --port 8012
 
 
