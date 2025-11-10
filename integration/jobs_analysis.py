@@ -16,9 +16,12 @@ import seaborn as sns
 import plotly.graph_objects as go
 import plotly.express as px
 
+# Import visualization function from separate module
+from visualizations import visualize_skills_comparison
+
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
+    level=logging.DEBUG,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
         logging.StreamHandler(),  # Console output
@@ -59,8 +62,8 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
 
         # Load skills mapping
         occupations_labels_dict = create_occupations_level_dict()
-        logger.debug(f"Loaded {len(occupations_labels_dict)} skill labels")
-        # Show first 5 skill labels as a sample
+        logger.debug(f"Loaded {len(occupations_labels_dict)} occupation labels")
+        # Show first 5 occupations labels as a sample
         sample_occupations = dict(list(occupations_labels_dict.items())[:5])
         logger.info(f"Sample occupations labels: {sample_occupations}")
 
@@ -156,7 +159,13 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
         my_company_sum_path = os.path.join(output_dir, "occupations_matrix_my_company_sum.csv")
         competition_sum_path = os.path.join(output_dir, "occupations_matrix_competition_sum.csv")
         
-        if not load_files:
+        # Check if files exist and load_files is True
+        if load_files and os.path.exists(my_company_sum_path) and os.path.exists(competition_sum_path):
+            my_company_sum = pd.read_csv(my_company_sum_path)
+            competition_sum = pd.read_csv(competition_sum_path)
+            logger.info(f"Loaded my_company aggregated sum from: {my_company_sum_path}")
+            logger.info(f"Loaded competition aggregated sum from: {competition_sum_path}")
+        else:
             # Create aggregated dataframes using the external function
             my_company_sum = create_aggregated_occupations_dataframe(my_company_df, occupation_cols)
             competition_sum = create_aggregated_occupations_dataframe(competition_df, occupation_cols)
@@ -167,16 +176,28 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
             # Save aggregated datasets
             my_company_sum.to_csv(my_company_sum_path, index=False, encoding='utf-8')
             competition_sum.to_csv(competition_sum_path, index=False, encoding='utf-8')
-        else:
-            my_company_sum = pd.read_csv(my_company_sum_path)
-            competition_sum = pd.read_csv(competition_sum_path)
-            logger.info(f"Loaded my_company aggregated sum from: {my_company_sum_path}")
-            logger.info(f"Loaded competition aggregated sum from: {competition_sum_path}")
+            logger.info(f"Saved aggregated datasets")
 
+        occupations_comparison = compare_occupations(my_company_sum, competition_sum, n_occupations=n_skills)
+        logger.info(f"Occupations comparison completed for top {n_skills} occupations")
+        
+        # Create visualizations if requested
+        if create_visualizations:
+            vis_output_dir = os.path.join(output_dir, "visualizations")
+            logger.info(f"Creating visualizations in {vis_output_dir}")
+            # TODO: Implement occupations visualization function
+            # For now, skip visualizations for occupations analysis
+            logger.warning("Visualizations not yet implemented for occupations analysis")
+        
+        # Return results and dataframes for further analysis
         return {
+            'comparison': occupations_comparison,
             'my_company_data': my_company_sum,
             'competition_data': competition_sum
         }
+
+
+        
         
     except KeyError as e:
         logger.error(f"Missing expected key in source data: {e}")
@@ -191,7 +212,7 @@ def create_occupations_level_dict():
     try:
         base_dir = os.path.dirname(os.path.abspath(__file__))
         mapping_file = os.path.join(base_dir, 'ESCO_mapping_occupations.xlsx')
-        logger.info(f"Loading skills mapping from: {mapping_file}")
+        logger.info(f"Loading occupations mapping from: {mapping_file}")
         
         occupations_mapping = pd.read_excel(mapping_file)
         logger.debug(f"Loaded {len(occupations_mapping)} occupations from mapping file")
@@ -252,3 +273,99 @@ def create_aggregated_occupations_dataframe(df, occupation_cols):
     sum_df.insert(0, 'OCCUPATION LEVEL', ["sum", "levels"])
     
     return sum_df
+
+
+def compare_occupations(my_company_df: pd.DataFrame = None, 
+                        competition_df: pd.DataFrame = None,
+                        n_occupations: int = 10) -> Dict[str, pd.DataFrame]:
+    """
+    Compare top n occupations between company and competition using aggregated occupation data.
+    
+    Args:
+        my_company_df (pd.DataFrame): Company occupation data with aggregated sums
+        competition_df (pd.DataFrame): Competition occupation data with aggregated sums
+        n_occupations (int): Number of top occupations to compare (default: 10)
+        
+    Returns:
+        Dict containing DataFrames for common, only-in-company, and only-in-competition occupations
+    """
+    
+    if my_company_df is None or competition_df is None:
+        logger.error("Both company and competition data must be provided.")
+        return None
+    
+    # Get only the first row (sum row) and exclude 'OCCUPATION LEVEL' column if present
+    my_company_first_row = my_company_df.iloc[0].copy()
+    competition_first_row = competition_df.iloc[0].copy()
+    
+    # Remove 'OCCUPATION LEVEL' column if it exists
+    if 'OCCUPATION LEVEL' in my_company_first_row.index:
+        my_company_first_row = my_company_first_row.drop('OCCUPATION LEVEL')
+    if 'OCCUPATION LEVEL' in competition_first_row.index:
+        competition_first_row = competition_first_row.drop('OCCUPATION LEVEL')
+    
+    # Convert to numeric (handles string values from CSV)
+    my_company_first_row = pd.to_numeric(my_company_first_row, errors='coerce')
+    competition_first_row = pd.to_numeric(competition_first_row, errors='coerce')
+    
+    # Get top n_occupations columns
+    my_company_occupations = my_company_first_row.index[:n_occupations]
+    competition_occupations = competition_first_row.index[:n_occupations]
+    
+    # Find common occupations - well represented
+    common_columns = my_company_occupations.intersection(competition_occupations)
+    logger.info(f"Common occupations: {list(common_columns)}")
+    
+    # Find columns unique to my company
+    only_in_my_company = my_company_occupations.difference(competition_occupations)
+    logger.info(f"Occupations only in company: {list(only_in_my_company)}")
+    
+    # Find columns unique to the competition - missing in my company
+    only_in_competition = competition_occupations.difference(my_company_occupations)
+    logger.info(f"Missing occupations (only in competition): {list(only_in_competition)}")
+    
+    # Create results dictionary
+    results = {}
+    
+    # For common occupations, calculate and sort by density difference
+    if len(common_columns) > 0:  # Only create DataFrame if there are common occupations
+        common_occupations_diff = pd.DataFrame()
+        common_occupations_diff['occupation'] = common_columns
+        common_occupations_diff['company_count'] = my_company_first_row[common_columns].values
+        common_occupations_diff['competition_count'] = competition_first_row[common_columns].values
+        common_occupations_diff['difference'] = common_occupations_diff['company_count'] - common_occupations_diff['competition_count']
+        common_occupations_diff = common_occupations_diff.sort_values('difference', ascending=False)
+        
+        logger.info(f"Common occupations sorted by count difference:\n{common_occupations_diff}")
+        results['common'] = common_occupations_diff
+    else:
+        logger.warning("No common occupations found between the two distributions")
+        results['common'] = pd.DataFrame()
+    
+    # Occupations only in company
+    if len(only_in_my_company) > 0:
+        only_company_df = pd.DataFrame()
+        only_company_df['occupation'] = only_in_my_company
+        only_company_df['company_count'] = my_company_first_row[only_in_my_company].values
+        only_company_df = only_company_df.sort_values('company_count', ascending=False)
+        results['only_in_company'] = only_company_df
+    else:
+        results['only_in_company'] = pd.DataFrame()
+    
+    # Occupations only in competition (missing occupations)
+    if len(only_in_competition) > 0:
+        only_competition_df = pd.DataFrame()
+        only_competition_df['occupation'] = only_in_competition
+        only_competition_df['competition_count'] = competition_first_row[only_in_competition].values
+        only_competition_df = only_competition_df.sort_values('competition_count', ascending=False)
+        results['only_in_competition'] = only_competition_df
+    else:
+        results['only_in_competition'] = pd.DataFrame()
+    
+    # Print summary
+    logger.info(f"\nOccupations comparison summary (top {n_occupations}):")
+    logger.info(f"Common occupations: {len(common_columns)}")
+    logger.info(f"Occupations only in company: {len(only_in_my_company)}")
+    logger.info(f"Missing occupations (only in competition): {len(only_in_competition)}")
+    
+    return results

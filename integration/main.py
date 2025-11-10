@@ -22,7 +22,7 @@ def get_jobs_recommendations(item_id: int, options: Union[str, None] = None, ana
     """
     result = api_get_jobs(
             page=1,
-            page_size=100,
+            page_size=97,
             keywords=["python", "java"],
             keywords_logic="and",
             skill_ids_logic="or",
