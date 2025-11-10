@@ -185,9 +185,17 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
         if create_visualizations:
             vis_output_dir = os.path.join(output_dir, "visualizations")
             logger.info(f"Creating visualizations in {vis_output_dir}")
-            # TODO: Implement occupations visualization function
-            # For now, skip visualizations for occupations analysis
-            logger.warning("Visualizations not yet implemented for occupations analysis")
+            # Import visualization function
+            from visualizations import visualize_occupations_comparison
+            visualize_occupations_comparison(
+                comparison_results=occupations_comparison,
+                my_company_df=my_company_sum,
+                competition_df=competition_sum,
+                output_dir=vis_output_dir,
+                n_occupations=n_skills,
+                normalize=True,  # Normalize by default
+                plots_to_create=None  # Create all plots by default (or specify ['differences', 'unique', 'bar_chart', 'radar', 'bubble'])
+            )
         
         # Return results and dataframes for further analysis
         return {
