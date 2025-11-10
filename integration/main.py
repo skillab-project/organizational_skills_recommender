@@ -32,15 +32,29 @@ def get_jobs_recommendations(item_id: int, options: Union[str, None] = None, ana
     
     # Choose preprocessing function based on analysis_type
     if analysis_type == "jobs":
-        df = preprocess_jobs_data(result)
+        analysis_results = preprocess_jobs_data(result)
         print("Using jobs analysis")
     elif analysis_type == "skills":
-        df = preprocess_skills_data(result)
+        analysis_results = preprocess_skills_data(result)
         print("Using skills analysis")
     else:
         raise ValueError(f"Invalid analysis type: {analysis_type}. Must be 'skills' or 'jobs'.")
     
-    return {"count" : result['count'], "data" : df.head()}
+    # Extract summary from results (both return dicts with my_company_data and competition_data)
+    response_data = {
+        "my_company_shape": analysis_results['my_company_data'].shape,
+        "competition_shape": analysis_results['competition_data'].shape,
+        "my_company_sample": analysis_results['my_company_data'].head().to_dict()
+    }
+    
+    # Add comparison data if available (skills analysis includes it)
+    if 'comparison' in analysis_results:
+        response_data['comparison_summary'] = {
+            key: df.head().to_dict() if not df.empty else "No data"
+            for key, df in analysis_results['comparison'].items()
+        }
+    
+    return {"count": result['count'], "analysis_results": response_data}
 
 
 if __name__ == "__main__":
@@ -55,7 +69,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     
     # Run locally with parsed arguments
-    data = get_jobs_recommendations(args.item_id, args.options, args.analysis_type)
+    results_dic = get_jobs_recommendations(args.item_id, args.options, args.analysis_type)
 
     # Otherwise, to run with uvicorn:
     # uvicorn main:app --host 0.0.0.0 --port 8012

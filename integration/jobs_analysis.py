@@ -78,70 +78,57 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
         logger.info(f"DataFrame columns: {list(df.columns)}")
         """DataFrame columns: ['skills', 'occupations', 'id', 'organization', 'title', 'description', 'experience_level', 'type', 'location', 'location_code', 'upload_date', 'source', 'source_id']"""
         
-        # Remove skills column
-        df = df.drop('skills', axis=1)
-        logger.info(f"Removed 'skills' column. Updated columns: {list(df.columns)}")
+        # Note: We'll use occupations instead of skills for jobs analysis
         
-        # # Save first 100 rows
-        # output_path = os.path.join(output_dir, "first_100_jobs.csv")
-        # df.head(100).to_csv(output_path, index=False, encoding='utf-8')
-        # logger.info(f"Saved first 100 rows to: {output_path}")
+# Create occupations matrix using MultiLabelBinarizer (efficient approach)
+        logger.info("Creating occupations matrix using MultiLabelBinarizer")
         
-        # # TODO: Add remaining processing steps here
-        # # For now, return the DataFrame to avoid AttributeError
-        # # Later, this should return a structure similar to skills_analysis (with comparison data)
-        # logger.info(f"Returning DataFrame with {len(df)} rows")
-        # return df
-
-# Create skills matrix using MultiLabelBinarizer (efficient approach)
-        logger.info("Creating skills matrix using MultiLabelBinarizer")
-        
-        # Ensure skills is a list type
-        skills_lists = df["skills"].apply(lambda x: x if isinstance(x, list) else ([x] if x else []))
-        logger.info(f"Processing {len(skills_lists)} job entries")
+        # Ensure occupations is a list type
+        occupations_lists = df["occupations"].apply(lambda x: x if isinstance(x, list) else ([x] if x else []))
+        logger.info(f"Processing {len(occupations_lists)} job entries")
         
         # Create binary matrix
         mlb = MultiLabelBinarizer()
-        skills_binary = mlb.fit_transform(skills_lists)
+        occupations_binary = mlb.fit_transform(occupations_lists)
         
-        logger.info(f"Found {len(mlb.classes_)} unique skills across all entries")
-        logger.debug(f"Sample skills: {list(mlb.classes_[:10])}")
+        logger.info(f"Found {len(mlb.classes_)} unique occupations across all entries")
+        logger.debug(f"Sample occupations: {list(mlb.classes_[:10])}")
         
-        # Create DataFrame with id column and skill columns
-        skills_binary_df = pd.DataFrame(
-            skills_binary,
+        # Create DataFrame with id column and occupation columns
+        occupations_binary_df = pd.DataFrame(
+            occupations_binary,
             columns=mlb.classes_
         )
 
         # Concatenate with id, source_id, location_code columns
-        skills_matrix_df = pd.concat([
+        occupations_matrix_df = pd.concat([
             df[["id", "source_id", "location_code"]].reset_index(drop=True),
-            skills_binary_df
+            occupations_binary_df
         ], axis=1)
         
-        logger.info(f"Created skills matrix with shape: {skills_matrix_df.shape} (rows x columns)")
-        logger.debug(f"Skills matrix columns (first 10): {list(skills_matrix_df.columns[:11])}...")
-        logger.debug(f"Skills matrix head:\n{skills_matrix_df.head()}")
+        logger.info(f"Created occupations matrix with shape: {occupations_matrix_df.shape} (rows x columns)")
+        logger.debug(f"Occupations matrix columns (first 10): {list(occupations_matrix_df.columns[:11])}...")
+        logger.debug(f"Occupations matrix head:\n{occupations_matrix_df.head()}")
         
 
         
-        # Save skills matrix to CSV
-        skills_binary_matrix = os.path.join(output_dir, "skills_matrix.csv")
-        skills_matrix_df.to_csv(skills_binary_matrix, index=False, encoding='utf-8')
-        logger.info(f"Saved skills matrix to: {skills_binary_matrix}")
+        # Save occupations matrix to CSV
+        occupations_binary_matrix = os.path.join(output_dir, "occupations_matrix.csv")
+        occupations_matrix_df.to_csv(occupations_binary_matrix, index=False, encoding='utf-8')
+        logger.info(f"Saved occupations matrix to: {occupations_binary_matrix}")
         
-        # Split skills matrix into "my_company" and "competition" datasets
-        logger.info(f"Splitting skills matrix: first {my_company_rows} rows -> my_company, rest -> competition")
+        # Split occupations matrix into "my_company" and "competition" datasets
+        logger.info(f"Splitting occupations matrix: first {my_company_rows} rows -> my_company, rest -> competition")
         
         # Validate my_company_rows parameter
-        total_rows = len(skills_matrix_df)
+        total_rows = len(occupations_matrix_df)
         if my_company_rows > total_rows:
             logger.warning(f"my_company_rows ({my_company_rows}) exceeds total rows ({total_rows}). Using all rows for my_company.")
             my_company_rows = total_rows
         
         # Split the dataframe
-        my_company_df = skills_matrix_df.iloc[:my_company_rows].copy()
-        competition_df = skills_matrix_df.iloc[my_company_rows:].copy()
+        my_company_df = occupations_matrix_df.iloc[:my_company_rows].copy()
+        competition_df = occupations_matrix_df.iloc[my_company_rows:].copy()
         
         logger.info(f"my_company dataset shape: {my_company_df.shape}")
         logger.info(f"competition dataset shape: {competition_df.shape}")
@@ -161,18 +148,18 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
         # Create aggregated dataframes with sum of all rows
         logger.info("Creating aggregated sum dataframes")
         
-        # Identify metadata columns (non-skill columns)
+        # Identify metadata columns (non-occupation columns)
         metadata_cols = ["id", "source_id", "location_code"]
-        skill_cols = [col for col in skills_matrix_df.columns if col not in metadata_cols]
+        occupation_cols = [col for col in occupations_matrix_df.columns if col not in metadata_cols]
         
         # Define file paths
-        my_company_sum_path = os.path.join(output_dir, "skills_matrix_my_company_sum.csv")
-        competition_sum_path = os.path.join(output_dir, "skills_matrix_competition_sum.csv")
+        my_company_sum_path = os.path.join(output_dir, "occupations_matrix_my_company_sum.csv")
+        competition_sum_path = os.path.join(output_dir, "occupations_matrix_competition_sum.csv")
         
         if not load_files:
             # Create aggregated dataframes using the external function
-            my_company_sum = create_aggregated_skills_dataframe(my_company_df, skill_cols)
-            competition_sum = create_aggregated_skills_dataframe(competition_df, skill_cols)
+            my_company_sum = create_aggregated_occupations_dataframe(my_company_df, occupation_cols)
+            competition_sum = create_aggregated_occupations_dataframe(competition_df, occupation_cols)
 
             logger.info(f"my_company aggregated sum shape: {my_company_sum.shape}")
             logger.info(f"competition aggregated sum shape: {competition_sum.shape}")
@@ -231,38 +218,37 @@ def create_occupations_level_dict():
 
 
 
-def create_aggregated_skills_dataframe(df, skill_cols):
+def create_aggregated_occupations_dataframe(df, occupation_cols):
     """
-    Create an aggregated dataframe with sum of skills and additional level rows.
+    Create an aggregated dataframe with sum of occupations and additional level rows.
     
     Args:
-        df (pd.DataFrame): Input dataframe with skill columns
-        skill_cols (list): List of skill column names to aggregate
+        df (pd.DataFrame): Input dataframe with occupation columns
+        occupation_cols (list): List of occupation column names to aggregate
         
     Returns:
         pd.DataFrame: Aggregated dataframe with sum and level information
     """
-    # Create sum dataframe with only skill columns
-    sum_df = df[skill_cols].sum().to_frame().T
+    # Create sum dataframe with only occupation columns
+    sum_df = df[occupation_cols].sum().to_frame().T
     
-    # Get skills level dictionary
-    skills_level_dict = create_skills_level_dict()
-    skills_level_dict = {k: v for (k, v) in skills_level_dict.items() if k in sum_df.columns}
+    # Get occupations level dictionary
+    occupations_level_dict = create_occupations_level_dict()
+    occupations_level_dict = {k: v for (k, v) in occupations_level_dict.items() if k in sum_df.columns}
     
-    # Add rows for skills_levels, knowledge_levels, and traversal_levels
-    for i in [1, 2, 3]:
-        new_row = {key: value[i] for key, value in skills_level_dict.items()}
-        new_row_df = pd.DataFrame([new_row])
-        sum_df = pd.concat([sum_df, new_row_df], axis=0, ignore_index=True)
+    # Add row for occupation levels
+    new_row = {key: value[1] for key, value in occupations_level_dict.items()}
+    new_row_df = pd.DataFrame([new_row])
+    sum_df = pd.concat([sum_df, new_row_df], axis=0, ignore_index=True)
     
     # Rename columns to preferred labels
-    sum_df = sum_df.rename(columns=lambda x: skills_level_dict.get(x)[0])
+    sum_df = sum_df.rename(columns=lambda x: occupations_level_dict.get(x, [x])[0])
     
     # Sort columns by sum values in descending order
     sorted_columns = sum_df.iloc[0].sort_values(ascending=False).index
     sum_df = sum_df[sorted_columns]
     
-    # Insert SKILL LEVEL column at the beginning
-    sum_df.insert(0, 'SKILL LEVEL', ["sum", "skills_levels", "knowledge_levels", "traversal_levels"])
+    # Insert OCCUPATION LEVEL column at the beginning
+    sum_df.insert(0, 'OCCUPATION LEVEL', ["sum", "levels"])
     
     return sum_df
