@@ -11,7 +11,7 @@ app = FastAPI()
 
 
 @app.get("/get_recommendations/{item_id}")
-def get_jobs_recommendations(item_id: int, options: Union[str, None] = None, analysis_type: str = "skills"):
+def get_jobs_recommendations(item_id: int, options: Union[str, None] = None, analysis_type: str = "skills", load_files: bool = True):
     """
     Get job recommendations with analysis.
     
@@ -19,6 +19,7 @@ def get_jobs_recommendations(item_id: int, options: Union[str, None] = None, ana
         item_id: Item identifier
         options: Additional options
         analysis_type: Type of analysis to run - either "skills" or "jobs" (default: "skills")
+        load_files: Whether to load existing CSV files (True) or regenerate them (False) (default: True)
     """
     result = api_get_jobs(
             page=1,
@@ -32,10 +33,10 @@ def get_jobs_recommendations(item_id: int, options: Union[str, None] = None, ana
     
     # Choose preprocessing function based on analysis_type
     if analysis_type == "jobs":
-        analysis_results = preprocess_jobs_data(result)
+        analysis_results = preprocess_jobs_data(result, load_files=load_files)
         print("Using jobs analysis")
     elif analysis_type == "skills":
-        analysis_results = preprocess_skills_data(result)
+        analysis_results = preprocess_skills_data(result, load_files=load_files)
         print("Using skills analysis")
     else:
         raise ValueError(f"Invalid analysis type: {analysis_type}. Must be 'skills' or 'jobs'.")
@@ -65,11 +66,15 @@ if __name__ == "__main__":
     parser.add_argument("--analysis_type", type=str, default="skills", 
                         choices=["skills", "jobs"],
                         help="Type of analysis to run - 'skills' or 'jobs' (default: skills)")
+    parser.add_argument("--load_files", action="store_true", default=True,
+                        help="Load existing CSV files instead of regenerating (default: True)")
+    parser.add_argument("--no-load_files", dest="load_files", action="store_false",
+                        help="Regenerate CSV files instead of loading existing ones")
     
     args = parser.parse_args()
     
     # Run locally with parsed arguments
-    results_dic = get_jobs_recommendations(args.item_id, args.options, args.analysis_type)
+    results_dic = get_jobs_recommendations(args.item_id, args.options, args.analysis_type, args.load_files)
 
     # Otherwise, to run with uvicorn:
     # uvicorn main:app --host 0.0.0.0 --port 8012
