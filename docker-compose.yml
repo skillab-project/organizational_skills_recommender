@@ -15,14 +15,14 @@ services:
         # container_name: organizational-skills-recommender
         ports:
             - "8012:8012"
-        volumes:
-            - "./Data:/Data"
+        # volumes:
+        #     - "./Data:/Data"
         environment:
             - PYTHONPATH=/organizational_skills_recommender
             - MPLBACKEND=Agg
             - TRACKER_API_URL=${TRACKER_API_URL:-https://skillab-tracker.csd.auth.gr/api}
-            - TRACKER_USERNAME=${TRACKER_USERNAME:-skillab_staff}
-            - TRACKER_PASSWORD=${TRACKER_PASSWORD:-skillroadtrip00}
+            - TRACKER_USERNAME=${TRACKER_USERNAME}
+            - TRACKER_PASSWORD=${TRACKER_PASSWORD}
             - ANALYSIS_MAX_WORKERS=${ANALYSIS_MAX_WORKERS:-3}
         working_dir: /organizational_skills_recommender
         command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8012"]
@@ -30,27 +30,27 @@ services:
             io.portainer.accesscontrol.teams: skillab-all
 
     # Jupyter service for interactive analysis
-    jupyter:
-        build:
-            context: .
-            dockerfile: Dockerfile
-        image: organizational-skills-recommender:latest
-        container_name: organizational-skills-jupyter
-        ports:
-            - "8888:8888"
-        volumes:
-            - ./Data:/app/Data:ro
-            - ./outputs:/app/outputs:rw
-            - ./organizational_skills_recommender:/app/organizational_skills_recommender:rw
-        environment:
-            - PYTHONPATH=/app/organizational_skills_recommender
-            - JUPYTER_ENABLE_LAB=yes
-        working_dir: /app
-        command: >
-            jupyter lab
-            --ip=0.0.0.0
-            --port=8888
-            --no-browser
-            --allow-root
-            --NotebookApp.token=''
-            --NotebookApp.password=''
+    # jupyter:
+    #     build:
+    #         context: .
+    #         dockerfile: Dockerfile
+    #     image: organizational-skills-recommender:latest
+    #     container_name: organizational-skills-jupyter
+    #     ports:
+    #         - "8888:8888"
+    #     volumes:
+    #         - ./Data:/app/Data:ro
+    #         - ./outputs:/app/outputs:rw
+    #         - ./organizational_skills_recommender:/app/organizational_skills_recommender:rw
+    #     environment:
+    #         - PYTHONPATH=/app/organizational_skills_recommender
+    #         - JUPYTER_ENABLE_LAB=yes
+    #     working_dir: /app
+    #     command: >
+    #         jupyter lab
+    #         --ip=0.0.0.0
+    #         --port=8888
+    #         --no-browser
+    #         --allow-root
+    #         --NotebookApp.token=''
+    #         --NotebookApp.password=''
