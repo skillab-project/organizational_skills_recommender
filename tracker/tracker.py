@@ -7,8 +7,8 @@ import requests as req
 
 
 API = "https://skillab-tracker.csd.auth.gr/api"
-USERNAME = "skillab_staff"
-PASSWORD = "skillroadtrip00"
+USERNAME = "test_username"
+PASSWORD = "test_password"
 
 
 def get_token() -> str:

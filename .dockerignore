@@ -142,6 +142,16 @@ logs/
 # =============================================================================
 # Project Specific
 # =============================================================================
+# Legacy and integration directories (not used by production app)
+legacy/
+integration/
+
+# Visualization outputs (regenerated at runtime)
+visualizations_all/
+visualizations_jobs_all/
+visualizations_jobs_selected/
+visualizations_selected/
+
 # Temporary output directories (will be created as volumes)
 outputs/
 temp/

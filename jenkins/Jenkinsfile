@@ -21,7 +21,8 @@ pipeline {
             steps{
                 echo "***** Running Unit Tests *****"
                 sh 'docker image build -t ${APP_NAME}:test .'
-                sh 'docker container run -e "PYTHONPATH=/organizational_skills_recommender" -v $(pwd)/Data:/organizational_skills_recommender/Data:ro --name ${APP_NAME}-test --rm ${APP_NAME}:test python -m pytest organizational_skills_recommender/tests/ || echo "No tests found - skipping"'
+                sh 'docker container run -e "PYTHONPATH=/organizational_skills_recommender" --name ${APP_NAME}-test --rm ${APP_NAME}:test python -c "from app import tracker_client, task_manager, gap_analysis_service; from app.schemas import AnalysisStartIn, TaskResponse; print(\"All app module imports OK\")"'
+                sh 'docker container run -e "PYTHONPATH=/organizational_skills_recommender" --name ${APP_NAME}-test --rm ${APP_NAME}:test python -m pytest tests/ -v || echo "No tests found - skipping"'
                 sh 'docker image rm ${APP_NAME}:test || true'
             }
         }
@@ -45,7 +46,7 @@ pipeline {
                 sh 'DOCKER_TAG=test docker compose up -d'
                 sh '''
                 HOST_URL=$(hostname -I | awk '{print $1}')
-                sleep 20 && bash jenkins/tests/func_test.sh "${HOST_URL}:8000"
+                sleep 20 && bash jenkins/tests/func_test.sh "${HOST_URL}:8012"
                 '''
                 sh 'DOCKER_TAG=test docker compose down --rmi all'
             }

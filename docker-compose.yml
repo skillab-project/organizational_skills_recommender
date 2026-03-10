@@ -13,16 +13,19 @@ services:
             dockerfile: Dockerfile
         # image: organizational-skills-recommender:latest
         # container_name: organizational-skills-recommender
+        ports:
+            - "8012:8012"
         volumes:
             - "./Data:/Data"
         environment:
             - PYTHONPATH=/organizational_skills_recommender
             - MPLBACKEND=Agg
-        working_dir: /organizational_skills_recommender 
-        # Keep container running for interactive use
-        stdin_open: true
-        tty: true
-        command: /bin/bash
+            - TRACKER_API_URL=${TRACKER_API_URL:-https://skillab-tracker.csd.auth.gr/api}
+            - TRACKER_USERNAME=${TRACKER_USERNAME:-skillab_staff}
+            - TRACKER_PASSWORD=${TRACKER_PASSWORD:-skillroadtrip00}
+            - ANALYSIS_MAX_WORKERS=${ANALYSIS_MAX_WORKERS:-3}
+        working_dir: /organizational_skills_recommender
+        command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8012"]
         labels:
             io.portainer.accesscontrol.teams: skillab-all
 
