@@ -31,11 +31,11 @@ pipeline {
         stage("Build_Docker_Images"){
             steps {
                 echo "***** Building Docker Image *****"
-                withCredentials([usernamePassword(credentialsId: 'tracker-api-creds', usernameVariable: 'TRACKER_USER', passwordVariable: 'TRACKER_PASS')]) {
+                withCredentials([usernamePassword(credentialsId: 'tracker-api-creds', usernameVariable: 'TRACKER_USERNAME', passwordVariable: 'TRACKER_PASSWORD')]) {
                     sh """
                         echo "APP_NAME=${APP_NAME}" >> .env
-                        echo "TRACKER_USERNAME=${TRACKER_USER}" >> .env
-                        echo "TRACKER_PASSWORD=${TRACKER_PASS}" >> .env
+                        echo "TRACKER_USERNAME=${TRACKER_USERNAME}" >> .env
+                        echo "TRACKER_PASSWORD=${TRACKER_PASSWORD}" >> .env
                         docker compose build
                     """
                 }
