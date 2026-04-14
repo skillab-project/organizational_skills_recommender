@@ -30,6 +30,8 @@ _INTEGRATION_DIR = os.path.join(_BASE_DIR, "integration")
 if _INTEGRATION_DIR not in sys.path:
     sys.path.insert(0, _INTEGRATION_DIR)
 
+from gap_classification import classify_gap_distribution
+
 
 # ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -38,76 +40,102 @@ def _fetch_org_jobs(org_id: int, label: str) -> List[Dict]:
     logger.info("Fetching jobs for %s (org_id=%d)", label, org_id)
     jobs = tracker_client.fetch_all_jobs_for_org(org_id)
     logger.info("Fetched %d jobs for %s", len(jobs), label)
-    return jobs
+    return [_normalize_job_item(job, org_id, label) for job in jobs]
 
 
-def _build_skills_matrix(jobs: List[Dict]) -> pd.DataFrame:
-    """Build a binary skills matrix from job items."""
-    df = pd.DataFrame(jobs)
-    skills_lists = df["skills"].apply(lambda x: x if isinstance(x, list) else ([x] if x else []))
-    mlb = MultiLabelBinarizer()
-    skills_binary = pd.DataFrame(
-        mlb.fit_transform(skills_lists),
-        columns=mlb.classes_,
-    )
-    meta = df[["id"]].reset_index(drop=True)
-    return pd.concat([meta, skills_binary], axis=1)
-
-
-def _build_occupations_matrix(jobs: List[Dict]) -> pd.DataFrame:
-    """Build a binary occupations matrix from job items."""
-    df = pd.DataFrame(jobs)
-    occ_lists = df["occupations"].apply(lambda x: x if isinstance(x, list) else ([x] if x else []))
-    mlb = MultiLabelBinarizer()
-    occ_binary = pd.DataFrame(
-        mlb.fit_transform(occ_lists),
-        columns=mlb.classes_,
-    )
-    meta = df[["id"]].reset_index(drop=True)
-    return pd.concat([meta, occ_binary], axis=1)
-
-
-def _aggregate_matrix(matrix_df: pd.DataFrame) -> pd.DataFrame:
-    """Sum all binary columns (skip 'id') and return a single-row DataFrame."""
-    skill_cols = [c for c in matrix_df.columns if c != "id"]
-    return matrix_df[skill_cols].sum().to_frame().T
-
-
-def _compare_top_n(
-    user_agg: pd.DataFrame, comp_agg: pd.DataFrame, n: int
-) -> Dict[str, Any]:
-    """Compare top-n columns between user and competition aggregates."""
-    user_row = user_agg.iloc[0]
-    comp_row = comp_agg.iloc[0]
-
-    user_top = user_row.sort_values(ascending=False).head(n).index
-    comp_top = comp_row.sort_values(ascending=False).head(n).index
-
-    common = user_top.intersection(comp_top)
-    only_user = user_top.difference(comp_top)
-    only_comp = comp_top.difference(user_top)
-
-    def _to_records(idx: pd.Index, user_vals, comp_vals):
-        return [
-            {
-                "name": col,
-                "user_weight": float(user_vals.get(col, 0)),
-                "competition_weight": float(comp_vals.get(col, 0)),
-                "difference": float(user_vals.get(col, 0) - comp_vals.get(col, 0)),
-            }
-            for col in idx
-        ]
-
+def _normalize_job_item(job: Dict[str, Any], organization_id: int, organization_name: str) -> Dict[str, Any]:
     return {
-        "common": _to_records(common, user_row, comp_row),
-        "only_in_user": _to_records(only_user, user_row, comp_row),
-        "only_in_competition": _to_records(only_comp, user_row, comp_row),
-        "summary": {
-            "common_count": len(common),
-            "only_user_count": len(only_user),
-            "only_competition_count": len(only_comp),
-        },
+        "id": job.get("id"),
+        "organization_id": organization_id,
+        "organization_name": organization_name,
+        "title": job.get("title") or "",
+        "description": job.get("description") or "",
+        "location": job.get("location") or "",
+        "skills": job.get("skills") if isinstance(job.get("skills"), list) else [],
+        "occupations": job.get("occupations") if isinstance(job.get("occupations"), list) else [],
     }
+
+
+def _apply_job_filters(
+    jobs: List[Dict[str, Any]],
+    sector_filter: str | None,
+    region_filter: str | None,
+) -> List[Dict[str, Any]]:
+    filtered = jobs
+    if sector_filter:
+        term = sector_filter.lower()
+        filtered = [
+            job
+            for job in filtered
+            if term in job.get("title", "").lower()
+            or term in job.get("description", "").lower()
+        ]
+    if region_filter:
+        term = region_filter.lower()
+        filtered = [job for job in filtered if term in job.get("location", "").lower()]
+    return filtered
+
+
+def _build_dimension_matrix(jobs: List[Dict], field_name: str) -> pd.DataFrame:
+    """Build a binary matrix from a list-valued dimension field."""
+    df = pd.DataFrame(jobs)
+    dim_lists = df[field_name].apply(
+        lambda value: value if isinstance(value, list) else ([value] if value else [])
+    )
+    mlb = MultiLabelBinarizer()
+    dimension_binary = pd.DataFrame(
+        mlb.fit_transform(dim_lists),
+        columns=mlb.classes_,
+    )
+    meta = df[["id"]].reset_index(drop=True)
+    return pd.concat([meta, dimension_binary], axis=1)
+
+
+def _aggregate_matrix(matrix_df: pd.DataFrame) -> Dict[str, float]:
+    """Sum all binary columns (skip 'id') and return a dict keyed by dimension id."""
+    dimension_cols = [column for column in matrix_df.columns if column != "id"]
+    return {column: float(matrix_df[column].sum()) for column in dimension_cols}
+
+
+def _resolve_labels(dimension: str, identifiers: List[str]) -> Dict[str, str]:
+    if dimension == "skill":
+        return tracker_client.fetch_skill_labels(identifiers)
+    return tracker_client.fetch_occupation_labels(identifiers)
+
+
+def _build_top_records(
+    user_totals: Dict[str, float],
+    competitor_totals: Dict[str, float],
+    labels: Dict[str, str],
+    limit: int,
+) -> List[Dict[str, Any]]:
+    ranked_ids = sorted(
+        set(user_totals) | set(competitor_totals),
+        key=lambda identifier: max(user_totals.get(identifier, 0.0), competitor_totals.get(identifier, 0.0)),
+        reverse=True,
+    )[:limit]
+    return [
+        {
+            "id": identifier,
+            "label": labels.get(identifier, identifier),
+            "user_value": float(user_totals.get(identifier, 0.0)),
+            "competition_value": float(competitor_totals.get(identifier, 0.0)),
+            "difference": float(user_totals.get(identifier, 0.0) - competitor_totals.get(identifier, 0.0)),
+        }
+        for identifier in ranked_ids
+    ]
+
+
+def _build_chart_rows(classification: Dict[str, Any], limit: int) -> List[Dict[str, Any]]:
+    return [
+        {
+            "label": row["label"],
+            "user_share": float(row["user_share"]),
+            "competitor_share": float(row["competitor_share"]),
+            "classification": row["classification"],
+        }
+        for row in classification.get("items", [])[:limit]
+    ]
 
 
 # ── Public task functions ────────────────────────────────────────────────
@@ -117,6 +145,8 @@ def run_job_ads_retrieval(
     task_id: str,
     user_org_id: int,
     competitor_org_ids: List[int],
+    sector_filter: str | None = None,
+    region_filter: str | None = None,
     **_kwargs: Any,
 ) -> Dict[str, Any]:
     """
@@ -128,7 +158,9 @@ def run_job_ads_retrieval(
     stats: Dict[str, Any] = {"jobs_by_competitor": {}, "total_jobs": 0}
 
     # User org jobs
-    user_jobs = _fetch_org_jobs(user_org_id, "user_org")
+    user_jobs = _apply_job_filters(
+        _fetch_org_jobs(user_org_id, "user_org"), sector_filter, region_filter
+    )
     for j in user_jobs:
         j["is_user_company"] = True
     all_jobs.extend(user_jobs)
@@ -138,7 +170,9 @@ def run_job_ads_retrieval(
     # Competitor jobs
     total = len(competitor_org_ids)
     for idx, cid in enumerate(competitor_org_ids):
-        comp_jobs = _fetch_org_jobs(cid, f"competitor_{cid}")
+        comp_jobs = _apply_job_filters(
+            _fetch_org_jobs(cid, f"competitor_{cid}"), sector_filter, region_filter
+        )
         for j in comp_jobs:
             j["is_user_company"] = False
         all_jobs.extend(comp_jobs)
@@ -158,7 +192,11 @@ def run_job_ads_retrieval(
         "competitor_count": len(competitor_org_ids),
         "total_jobs_analyzed": len(all_jobs),
         "total_skills_analyzed": len(unique_skills),
-        "result_data": {"jobs": all_jobs, "statistics": stats},
+        "result_data": {
+            "jobs": all_jobs,
+            "statistics": stats,
+            "filters_applied": {"sector": sector_filter, "region": region_filter},
+        },
         "visualization_data": {},
     }
 
@@ -168,6 +206,8 @@ def run_skills_gap_analysis(
     user_org_id: int,
     competitor_org_ids: List[int],
     n_skills: int = 20,
+    sector_filter: str | None = None,
+    region_filter: str | None = None,
     **_kwargs: Any,
 ) -> Dict[str, Any]:
     """
@@ -180,80 +220,69 @@ def run_skills_gap_analysis(
     task_manager.update_progress(task_id, 5)
 
     # ── 1. Fetch data ────────────────────────────────────────────────
-    user_jobs = _fetch_org_jobs(user_org_id, "user_org")
+    user_jobs = _apply_job_filters(
+        _fetch_org_jobs(user_org_id, "user_org"), sector_filter, region_filter
+    )
     task_manager.update_progress(task_id, 15)
 
     comp_jobs: List[Dict] = []
     total = len(competitor_org_ids)
     for idx, cid in enumerate(competitor_org_ids):
-        comp_jobs.extend(_fetch_org_jobs(cid, f"competitor_{cid}"))
+        comp_jobs.extend(
+            _apply_job_filters(
+                _fetch_org_jobs(cid, f"competitor_{cid}"), sector_filter, region_filter
+            )
+        )
         task_manager.update_progress(task_id, 15 + 35 * (idx + 1) / total)
 
     if not user_jobs or not comp_jobs:
         raise ValueError("Insufficient job data for skills gap analysis")
 
     # ── 2. Build matrices ────────────────────────────────────────────
-    user_matrix = _build_skills_matrix(user_jobs)
-    comp_matrix = _build_skills_matrix(comp_jobs)
+    user_matrix = _build_dimension_matrix(user_jobs, "skills")
+    comp_matrix = _build_dimension_matrix(comp_jobs, "skills")
     task_manager.update_progress(task_id, 60)
 
     # ── 3. Aggregate ─────────────────────────────────────────────────
-    user_agg = _aggregate_matrix(user_matrix)
-    comp_agg = _aggregate_matrix(comp_matrix)
+    user_totals = _aggregate_matrix(user_matrix)
+    comp_totals = _aggregate_matrix(comp_matrix)
     task_manager.update_progress(task_id, 70)
 
-    # ── 4. Compare ───────────────────────────────────────────────────
-    comparison = _compare_top_n(user_agg, comp_agg, n_skills)
+    dimension_ids = list(set(user_totals) | set(comp_totals))
+    labels = _resolve_labels("skill", dimension_ids)
+    classification = classify_gap_distribution(
+        user_totals,
+        comp_totals,
+        labels=labels,
+        max_items_per_bucket=n_skills,
+    )
+    comparison = _build_top_records(user_totals, comp_totals, labels, n_skills)
     task_manager.update_progress(task_id, 85)
 
-    # ── 5. Visualization data ────────────────────────────────────────
-    user_top = user_agg.iloc[0].sort_values(ascending=False).head(n_skills)
-    comp_top = comp_agg.iloc[0].sort_values(ascending=False).head(n_skills)
-
-    all_top_labels = list(dict.fromkeys(list(user_top.index) + list(comp_top.index)))
-
-    radar_data = [
-        {
-            "skill": label,
-            "user": float(user_agg.iloc[0].get(label, 0)),
-            "competition": float(comp_agg.iloc[0].get(label, 0)),
-        }
-        for label in all_top_labels[:n_skills]
-    ]
-
-    histogram_data = {
-        "user_skills": {str(k): float(v) for k, v in user_top.items()},
-        "competition_skills": {str(k): float(v) for k, v in comp_top.items()},
-    }
-
-    bubble_data = [
-        {
-            "skill": label,
-            "user_weight": float(user_agg.iloc[0].get(label, 0)),
-            "competition_weight": float(comp_agg.iloc[0].get(label, 0)),
-            "difference": float(user_agg.iloc[0].get(label, 0) - comp_agg.iloc[0].get(label, 0)),
-        }
-        for label in all_top_labels[:n_skills]
-    ]
+    chart_rows = _build_chart_rows(classification, n_skills)
 
     return {
         "analysis_type": "skills-gap",
         "competitor_count": len(competitor_org_ids),
-        "total_skills_analyzed": len(user_agg.columns) + len(comp_agg.columns),
+        "total_skills_analyzed": len(dimension_ids),
         "total_jobs_analyzed": len(user_jobs) + len(comp_jobs),
         "result_data": {
+            "dimension_type": "skill",
+            "classification": classification,
             "skills_comparison": comparison,
             "job_statistics": {
                 "user_company_jobs": len(user_jobs),
                 "competitor_jobs": len(comp_jobs),
                 "total_jobs_analyzed": len(user_jobs) + len(comp_jobs),
             },
+            "filters_applied": {"sector": sector_filter, "region": region_filter},
             "parameters_used": {"n_skills": n_skills},
+            "analysis_summary": classification.get("summary", {}),
         },
         "visualization_data": {
-            "radar": radar_data,
-            "histogram": histogram_data,
-            "bubble": bubble_data,
+            "bar": chart_rows,
+            "radar": chart_rows,
+            "bubble": chart_rows,
         },
     }
 
@@ -263,6 +292,8 @@ def run_jobs_gap_analysis(
     user_org_id: int,
     competitor_org_ids: List[int],
     n_occupations: int = 10,
+    sector_filter: str | None = None,
+    region_filter: str | None = None,
     **_kwargs: Any,
 ) -> Dict[str, Any]:
     """
@@ -275,66 +306,46 @@ def run_jobs_gap_analysis(
     task_manager.update_progress(task_id, 5)
 
     # ── 1. Fetch data ────────────────────────────────────────────────
-    user_jobs = _fetch_org_jobs(user_org_id, "user_org")
+    user_jobs = _apply_job_filters(
+        _fetch_org_jobs(user_org_id, "user_org"), sector_filter, region_filter
+    )
     task_manager.update_progress(task_id, 15)
 
     comp_jobs: List[Dict] = []
     total = len(competitor_org_ids)
     for idx, cid in enumerate(competitor_org_ids):
-        comp_jobs.extend(_fetch_org_jobs(cid, f"competitor_{cid}"))
+        comp_jobs.extend(
+            _apply_job_filters(
+                _fetch_org_jobs(cid, f"competitor_{cid}"), sector_filter, region_filter
+            )
+        )
         task_manager.update_progress(task_id, 15 + 35 * (idx + 1) / total)
 
     if not user_jobs or not comp_jobs:
         raise ValueError("Insufficient job data for jobs gap analysis")
 
     # ── 2. Build matrices ────────────────────────────────────────────
-    user_matrix = _build_occupations_matrix(user_jobs)
-    comp_matrix = _build_occupations_matrix(comp_jobs)
+    user_matrix = _build_dimension_matrix(user_jobs, "occupations")
+    comp_matrix = _build_dimension_matrix(comp_jobs, "occupations")
     task_manager.update_progress(task_id, 60)
 
     # ── 3. Aggregate ─────────────────────────────────────────────────
-    user_agg = _aggregate_matrix(user_matrix)
-    comp_agg = _aggregate_matrix(comp_matrix)
+    user_totals = _aggregate_matrix(user_matrix)
+    comp_totals = _aggregate_matrix(comp_matrix)
     task_manager.update_progress(task_id, 70)
 
-    # ── 4. Compare ───────────────────────────────────────────────────
-    comparison = _compare_top_n(user_agg, comp_agg, n_occupations)
+    dimension_ids = list(set(user_totals) | set(comp_totals))
+    labels = _resolve_labels("occupation", dimension_ids)
+    classification = classify_gap_distribution(
+        user_totals,
+        comp_totals,
+        labels=labels,
+        max_items_per_bucket=n_occupations,
+    )
+    comparison = _build_top_records(user_totals, comp_totals, labels, n_occupations)
     task_manager.update_progress(task_id, 85)
 
-    # ── 5. Visualization data ────────────────────────────────────────
-    user_top = user_agg.iloc[0].sort_values(ascending=False).head(n_occupations)
-    comp_top = comp_agg.iloc[0].sort_values(ascending=False).head(n_occupations)
-
-    all_top_labels = list(dict.fromkeys(list(user_top.index) + list(comp_top.index)))
-
-    radar_data = [
-        {
-            "occupation": label,
-            "user": float(user_agg.iloc[0].get(label, 0)),
-            "competition": float(comp_agg.iloc[0].get(label, 0)),
-        }
-        for label in all_top_labels[:n_occupations]
-    ]
-
-    bubble_data = [
-        {
-            "occupation": label,
-            "user_weight": float(user_agg.iloc[0].get(label, 0)),
-            "competition_weight": float(comp_agg.iloc[0].get(label, 0)),
-            "difference": float(user_agg.iloc[0].get(label, 0) - comp_agg.iloc[0].get(label, 0)),
-        }
-        for label in all_top_labels[:n_occupations]
-    ]
-
-    treemap_data = [
-        {
-            "occupation": label,
-            "user_count": int(user_agg.iloc[0].get(label, 0)),
-            "competition_count": int(comp_agg.iloc[0].get(label, 0)),
-            "total": int(user_agg.iloc[0].get(label, 0)) + int(comp_agg.iloc[0].get(label, 0)),
-        }
-        for label in all_top_labels[:n_occupations]
-    ]
+    chart_rows = _build_chart_rows(classification, n_occupations)
 
     return {
         "analysis_type": "jobs-gap",
@@ -342,17 +353,21 @@ def run_jobs_gap_analysis(
         "total_jobs_analyzed": len(user_jobs) + len(comp_jobs),
         "total_skills_analyzed": 0,
         "result_data": {
+            "dimension_type": "occupation",
+            "classification": classification,
             "occupation_comparison": comparison,
             "job_statistics": {
                 "user_company_jobs": len(user_jobs),
                 "competitor_jobs": len(comp_jobs),
                 "total_jobs_analyzed": len(user_jobs) + len(comp_jobs),
             },
+            "filters_applied": {"sector": sector_filter, "region": region_filter},
             "parameters_used": {"n_occupations": n_occupations},
+            "analysis_summary": classification.get("summary", {}),
         },
         "visualization_data": {
-            "radar": radar_data,
-            "bubble": bubble_data,
-            "treemap": treemap_data,
+            "bar": chart_rows,
+            "radar": chart_rows,
+            "bubble": chart_rows,
         },
     }

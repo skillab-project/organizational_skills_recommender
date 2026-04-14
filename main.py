@@ -15,12 +15,20 @@ from typing import Any, Dict, List, Optional, Union
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import tracker_client, task_manager, gap_analysis_service
+from app import tracker_client, task_manager, gap_analysis_service, recruitment_service
 from app.schemas import (
     AnalysisStartIn,
     CompetitorCreateIn,
     CompetitorRecommendationIn,
     CompetitorUpdateIn,
+    EmployeesUploadIn,
+    EmployeesUploadOut,
+    HRReviewUpdateIn,
+    HRReviewUpdateOut,
+    ObjectiveExtractionIn,
+    ObjectiveExtractionOut,
+    RecruitmentRunIn,
+    RecruitmentRunOut,
     TaskResponse,
 )
 
@@ -206,6 +214,69 @@ def get_task_results(task_id: str):
     except KeyError:
         raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
     except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  RECRUITMENT STRATEGIES (Epic #12 / US #25)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+@app.post("/api/recruitment/employees/upload", tags=["Recruitment"], response_model=EmployeesUploadOut)
+def upload_employee_profiles(data: EmployeesUploadIn):
+    try:
+        return recruitment_service.register_employees(
+            company_id=data.company_id,
+            employees=[row.dict() for row in data.employees],
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/recruitment/objectives/extract-skills", tags=["Recruitment"], response_model=ObjectiveExtractionOut)
+def extract_objective_skills(data: ObjectiveExtractionIn):
+    try:
+        return recruitment_service.extract_objective_skills(
+            company_objective=data.company_objective,
+            department_objectives=data.department_objectives,
+            candidate_skill_labels=data.candidate_skill_labels,
+            max_skills=data.max_skills,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/recruitment/strategy/run", tags=["Recruitment"], response_model=RecruitmentRunOut)
+def run_recruitment_strategy(data: RecruitmentRunIn):
+    try:
+        session = recruitment_service.compute_recruitment_strategy(data.dict())
+        return {
+            "session_id": session["session_id"],
+            "status": "SUCCESS",
+            "internal_candidates_count": len(session.get("internal_candidates", [])),
+            "remaining_openings": int(session.get("remaining_openings", 0)),
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/recruitment/strategy/{session_id}", tags=["Recruitment"])
+def get_recruitment_strategy(session_id: str):
+    try:
+        return recruitment_service.get_recruitment_session(session_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/recruitment/review/{session_id}", tags=["Recruitment"], response_model=HRReviewUpdateOut)
+def update_hr_review(session_id: str, data: HRReviewUpdateIn):
+    try:
+        return recruitment_service.update_hr_review(session_id, data.dict())
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
 

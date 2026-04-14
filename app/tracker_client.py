@@ -157,6 +157,129 @@ def get_competitor_recommendations(payload: Dict) -> Any:
 # ── Organizations ────────────────────────────────────────────────────────
 
 def search_organizations(search_term: str) -> Dict:
-    resp = _proxy("POST", "/organizations", data={"search": search_term})
+    form: List[tuple[str, str]] = []
+    if search_term:
+        form.append(("keywords", search_term))
+        form.append(("keywords_logic", "or"))
+
+    resp = _proxy(
+        "POST",
+        "/organizations",
+        params={"page": 1, "page_size": 20},
+        data=form,
+    )
     resp.raise_for_status()
     return resp.json()
+
+
+def _fetch_catalog_labels(path: str, field_name: str, values: Iterable[str]) -> Dict[str, str]:
+    unique_values = [value for value in dict.fromkeys(values) if value]
+    if not unique_values:
+        return {}
+
+    form = [(field_name, value) for value in unique_values]
+    resp = _proxy(
+        "POST",
+        path,
+        params={"page": 1, "page_size": max(len(unique_values), 1)},
+        data=form,
+    )
+    resp.raise_for_status()
+
+    payload = resp.json()
+    items = payload.get("items", payload if isinstance(payload, list) else [])
+    return {item.get("id"): item.get("label") for item in items if item.get("id")}
+
+
+# ── Skills / Supply Analytics ───────────────────────────────────────────
+
+
+def search_esco_skills(
+    keyword: str,
+    *,
+    page: int = 1,
+    page_size: int = 10,
+    token: Optional[str] = None,
+) -> Dict[str, Any]:
+    headers = _auth_headers(token)
+    resp = requests.post(
+        f"{TRACKER_API}/skills",
+        params={"page": page, "page_size": page_size},
+        headers=headers,
+        data=[("keywords", keyword)],
+        timeout=30,
+    )
+    if resp.status_code != 200:
+        raise requests.HTTPError(f"/skills failed ({resp.status_code}): {resp.text}")
+    return resp.json()
+
+
+def map_skill_labels_to_esco(skill_labels: Iterable[str]) -> List[Dict[str, Any]]:
+    token = get_token()
+    mapped: List[Dict[str, Any]] = []
+
+    for label in skill_labels:
+        if not label:
+            continue
+        try:
+            result = search_esco_skills(label, page=1, page_size=5, token=token)
+        except Exception:
+            continue
+
+        items = result.get("items", [])
+        if not items:
+            continue
+
+        best = items[0]
+        mapped.append(
+            {
+                "skill_label": label,
+                "esco_skill_id": best.get("id"),
+                "esco_skill_label": best.get("label"),
+            }
+        )
+
+    return mapped
+
+
+def fetch_profiles_supply(
+    *,
+    limit: int = 300,
+    source: Optional[str] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Fetch skill supply proxy data from profile descriptive analytics.
+
+    Tracker currently provides aggregated frequencies; this service uses them
+    as external talent-pool signals for strategy recommendations.
+    """
+    headers = _auth_headers()
+    params: Dict[str, Any] = {"limit": limit}
+    if source:
+        params["source"] = source
+    if from_date:
+        params["from_date"] = from_date
+    if to_date:
+        params["to_date"] = to_date
+
+    resp = requests.get(
+        f"{TRACKER_API}/descriptive-analytics/profiles",
+        headers=headers,
+        params=params,
+        timeout=30,
+    )
+    if resp.status_code != 200:
+        raise requests.HTTPError(
+            f"/descriptive-analytics/profiles failed ({resp.status_code}): {resp.text}"
+        )
+    return resp.json()
+
+
+def fetch_skill_labels(skill_ids: Iterable[str]) -> Dict[str, str]:
+    return _fetch_catalog_labels("/skills", "ids", skill_ids)
+
+
+def fetch_occupation_labels(occupation_ids: Iterable[str]) -> Dict[str, str]:
+    return _fetch_catalog_labels("/occupations", "ids", occupation_ids)
