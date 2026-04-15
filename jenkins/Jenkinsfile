@@ -11,6 +11,9 @@ pipeline {
         DOCKER_REG = "harbor.skillab-project.eu"
         DOCKER_REPO = "/demo/"
         DOCKER_REG_CREDS = "harbor-creds"
+        DOCKERFILE_PATH = "Dockerfile.deploy"
+        TRACKER_API_URL = "https://skillab-tracker.csd.auth.gr/api"
+        ANALYSIS_MAX_WORKERS = "3"
     }
 
     stages {
@@ -28,16 +31,30 @@ pipeline {
         // *************************
         // *** IMAGE BUILD STAGE ***
         // *************************
-        stage("Build_Docker_Images"){
+        stage("Build_Deploy_Image"){
             steps {
-                echo "***** Building Docker Image *****"
+                echo "***** Building Deployment Docker Image *****"
                 withCredentials([usernamePassword(credentialsId: 'tracker-api-creds', usernameVariable: 'TRACKER_USERNAME', passwordVariable: 'TRACKER_PASSWORD')]) {
-                    sh """
-                        echo "APP_NAME=${APP_NAME}" >> .env
-                        echo "TRACKER_USERNAME=${TRACKER_USERNAME}" >> .env
-                        echo "TRACKER_PASSWORD=${TRACKER_PASSWORD}" >> .env
-                        docker compose build
-                    """
+                    sh '''
+                        set -eu
+
+                        cat > .env <<EOF
+APP_NAME=${APP_NAME}
+DOCKER_TAG=${DOCKER_TAG}
+DOCKER_REG=${DOCKER_REG}
+DOCKER_REPO=${DOCKER_REPO}
+TRACKER_API_URL=${TRACKER_API_URL}
+TRACKER_USERNAME=${TRACKER_USERNAME}
+TRACKER_PASSWORD=${TRACKER_PASSWORD}
+ANALYSIS_MAX_WORKERS=${ANALYSIS_MAX_WORKERS}
+EOF
+
+                        docker build \
+                            --pull \
+                            --file ${DOCKERFILE_PATH} \
+                            --tag ${DOCKER_REG}${DOCKER_REPO}${APP_NAME}:${DOCKER_TAG} \
+                            .
+                    '''
                 }
             }
         }
@@ -73,10 +90,12 @@ pipeline {
             steps {
                 withCredentials([[$class: 'UsernamePasswordMultiBinding', credentialsId: "${DOCKER_REG_CREDS}", usernameVariable: 'USERNAME', passwordVariable: 'PASSWORD']]){
                     echo "***** Deploy Application *****"
-                    sh 'docker login ${DOCKER_REG} -u ${USERNAME} -p ${PASSWORD}'
-                    sh 'docker compose pull'
-                    sh 'docker compose up -d'
-                    sh 'docker ps'
+                    sh '''
+                        docker login ${DOCKER_REG} -u ${USERNAME} -p ${PASSWORD}
+                        docker compose pull
+                        docker compose up -d
+                        docker ps
+                    '''
                 }
             }
         }

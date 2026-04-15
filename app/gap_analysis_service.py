@@ -13,7 +13,6 @@ import sys
 from typing import Any, Dict, List
 
 import pandas as pd
-from sklearn.preprocessing import MultiLabelBinarizer
 
 from app import tracker_client, task_manager
 
@@ -78,16 +77,24 @@ def _apply_job_filters(
 
 def _build_dimension_matrix(jobs: List[Dict], field_name: str) -> pd.DataFrame:
     """Build a binary matrix from a list-valued dimension field."""
+    if not jobs:
+        return pd.DataFrame(columns=["id"])
+
     df = pd.DataFrame(jobs)
     dim_lists = df[field_name].apply(
         lambda value: value if isinstance(value, list) else ([value] if value else [])
     )
-    mlb = MultiLabelBinarizer()
-    dimension_binary = pd.DataFrame(
-        mlb.fit_transform(dim_lists),
-        columns=mlb.classes_,
-    )
+    exploded = dim_lists.apply(
+        lambda values: [str(value) for value in values if value not in (None, "")]
+    ).explode()
+
     meta = df[["id"]].reset_index(drop=True)
+    if exploded.empty:
+        return meta
+
+    dimension_binary = pd.crosstab(exploded.index, exploded).clip(upper=1)
+    dimension_binary.columns = [str(column) for column in dimension_binary.columns]
+    dimension_binary = dimension_binary.reset_index(drop=True)
     return pd.concat([meta, dimension_binary], axis=1)
 
 

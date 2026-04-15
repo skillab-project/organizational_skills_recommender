@@ -5,6 +5,27 @@ This guide provides comprehensive instructions for building and running the Orga
 
 ## 🚀 Quick Start
 
+### Lean Deployment Image
+
+Use the deployment-specific files when you want the smallest API image.
+
+```bash
+docker build -f Dockerfile.deploy -t organizational-skills-recommender:deploy .
+
+docker run --rm -p 8012:8012 \
+  -e TRACKER_API_URL=https://skillab-tracker.csd.auth.gr/api \
+  -e TRACKER_USERNAME=your_tracker_username \
+  -e TRACKER_PASSWORD=your_tracker_password \
+  organizational-skills-recommender:deploy
+```
+
+The deploy image uses:
+
+- `requirements.deploy.txt` instead of the full `requirements.txt`
+- Python 3.11 slim instead of Python 3.8
+- a multi-stage build with a copied virtualenv
+- only the API runtime files, not the notebook and visualization stack
+
 ### Prerequisites
 - Docker (version 20.0+)
 - Docker Compose (version 1.29+)

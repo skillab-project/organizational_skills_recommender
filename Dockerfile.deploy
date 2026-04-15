@@ -1,0 +1,51 @@
+FROM python:3.11-slim-bookworm AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    VENV_PATH=/opt/venv
+
+WORKDIR /build
+
+COPY requirements.deploy.txt ./requirements.deploy.txt
+
+RUN python -m venv "$VENV_PATH" \
+    && "$VENV_PATH/bin/pip" install --upgrade pip \
+    && "$VENV_PATH/bin/pip" install --no-cache-dir --no-compile -r requirements.deploy.txt
+
+
+FROM python:3.11-slim-bookworm AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PATH=/opt/venv/bin:$PATH \
+    APP_HOME=/organizational_skills_recommender \
+    PYTHONPATH=/organizational_skills_recommender \
+    MPLBACKEND=Agg \
+    TRACKER_API_URL=https://skillab-tracker.csd.auth.gr/api \
+    TRACKER_USERNAME=test_username \
+    TRACKER_PASSWORD=test_password \
+    ANALYSIS_MAX_WORKERS=3
+
+WORKDIR $APP_HOME
+
+RUN addgroup --system app \
+    && adduser --system --ingroup app app \
+    && mkdir -p "$APP_HOME/organizational_skills_recommender" \
+    && chown -R app:app "$APP_HOME"
+
+COPY --from=builder /opt/venv /opt/venv
+COPY --chown=app:app main.py ./main.py
+COPY --chown=app:app app ./app
+COPY --chown=app:app organizational_skills_recommender/gap_classification.py ./organizational_skills_recommender/gap_classification.py
+
+USER app
+
+EXPOSE 8012
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8012/health', timeout=3).read()" || exit 1
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8012"]
