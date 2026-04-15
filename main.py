@@ -38,6 +38,13 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+
+def _model_dump(model: Any, **kwargs: Any) -> Dict[str, Any]:
+    dump = getattr(model, "model_dump", None)
+    if callable(dump):
+        return dump(**kwargs)
+    return model.dict(**kwargs)
+
 app = FastAPI(
     title="Organizational Skills Recommender",
     version="2.0.0",
@@ -90,7 +97,7 @@ def list_competitors(filters: Optional[Dict[str, Any]] = None):
 @app.post("/api/competitors/add", tags=["Competitors"])
 def add_competitor(data: CompetitorCreateIn):
     try:
-        return tracker_client.add_competitor(data.dict())
+        return tracker_client.add_competitor(_model_dump(data))
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc))
 
@@ -98,7 +105,7 @@ def add_competitor(data: CompetitorCreateIn):
 @app.put("/api/competitors/{competitor_id}", tags=["Competitors"])
 def update_competitor(competitor_id: int, data: CompetitorUpdateIn):
     try:
-        return tracker_client.update_competitor(competitor_id, data.dict(exclude_unset=True))
+        return tracker_client.update_competitor(competitor_id, _model_dump(data, exclude_unset=True))
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc))
 
@@ -114,7 +121,7 @@ def delete_competitor(competitor_id: int):
 @app.post("/api/competitors/recommendations", tags=["Competitors"])
 def get_competitor_recommendations(data: CompetitorRecommendationIn):
     try:
-        return tracker_client.get_competitor_recommendations(data.dict())
+        return tracker_client.get_competitor_recommendations(_model_dump(data))
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc))
 
@@ -227,7 +234,7 @@ def upload_employee_profiles(data: EmployeesUploadIn):
     try:
         return recruitment_service.register_employees(
             company_id=data.company_id,
-            employees=[row.dict() for row in data.employees],
+            employees=[_model_dump(row) for row in data.employees],
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -249,7 +256,7 @@ def extract_objective_skills(data: ObjectiveExtractionIn):
 @app.post("/api/recruitment/strategy/run", tags=["Recruitment"], response_model=RecruitmentRunOut)
 def run_recruitment_strategy(data: RecruitmentRunIn):
     try:
-        session = recruitment_service.compute_recruitment_strategy(data.dict())
+        session = recruitment_service.compute_recruitment_strategy(_model_dump(data))
         return {
             "session_id": session["session_id"],
             "status": "SUCCESS",
@@ -273,7 +280,7 @@ def get_recruitment_strategy(session_id: str):
 @app.post("/api/recruitment/review/{session_id}", tags=["Recruitment"], response_model=HRReviewUpdateOut)
 def update_hr_review(session_id: str, data: HRReviewUpdateIn):
     try:
-        return recruitment_service.update_hr_review(session_id, data.dict())
+        return recruitment_service.update_hr_review(session_id, _model_dump(data))
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:

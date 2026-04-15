@@ -28,6 +28,28 @@ pipeline {
             }
         }
 
+        // *********************
+        // *** TESTING STAGE ***
+        // *********************
+        stage("Run_Tests"){
+            steps {
+                echo "***** Running Self-Contained Tests *****"
+                sh '''
+                    docker run --rm \
+                        -v "$PWD":/workspace \
+                        -w /workspace \
+                        python:3.11-slim-bookworm \
+                        /bin/sh -lc "
+                            python -m venv /tmp/osr-test-venv && \
+                            . /tmp/osr-test-venv/bin/activate && \
+                            pip install --upgrade pip && \
+                            pip install -r requirements.test.txt && \
+                            python -m pytest tests -q
+                        "
+                '''
+            }
+        }
+
         // *************************
         // *** IMAGE BUILD STAGE ***
         // *************************
