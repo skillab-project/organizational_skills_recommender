@@ -1,0 +1,37 @@
+
+JOBS GAP ANALYSIS REPORT
+========================
+Generated: 2025-07-03 16:53:25
+Sector: Computer Programming And Consultancy
+
+EXECUTIVE SUMMARY
+-----------------
+Company data size: 15
+Competition data size: 54
+Total unique occupations: 14
+Company unique occupations: 1
+Competition unique occupations: 10
+Common occupations: 3
+
+TOP COMPANY OCCUPATIONS
+-----------------------
+1. Software Developer: 11
+2. ICT Business Analyst: 2
+3. ICT System Developer: 1
+4. ICT Business Analysis Manager: 1
+
+TOP COMPETITION OCCUPATIONS
+---------------------------
+1. Software Developer: 38
+2. Cloud Devops Engineer: 2
+3. Cloud Engineer: 2
+4. Enterprise Architect: 2
+5. Project Manager: 2
+
+SIMILARITY METRICS
+------------------
+histogram_size: 14
+correlation: 0.971448470734027
+chi_squared: 67.77272727272727
+intersection: 13.0
+bhattacharyya: 0.4436298116905529
