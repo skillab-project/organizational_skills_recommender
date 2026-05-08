@@ -1,0 +1,27 @@
+pipeline {
+    agent {
+        node {
+            label 'dev-server'
+        }
+    }
+    environment {
+        APP_NAME = "organizational-skills-recommender"
+        DOCKER_REG = "harbor.skillab-project.eu"
+        DOCKER_REPO = "/organizational-skills-recommender"
+    }
+
+    stages {
+
+        // ****************
+        // *** KILL APP ***
+        // ****************
+        stage("Kill_Application"){
+            steps {
+                echo "***** Killing Docker Container *****"
+                sh 'docker container rm -f ${APP_NAME}'
+                echo "***** Removing Docker Images *****"
+                sh 'docker rmi --force $(docker images -q ${DOCKER_REG}${DOCKER_REPO}${APP_NAME}) || true'
+            }
+        }
+    }
+}
