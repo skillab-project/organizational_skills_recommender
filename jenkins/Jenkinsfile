@@ -1,4 +1,7 @@
 pipeline {
+    options {
+        skipDefaultCheckout(true)
+    }
     agent {
         node {
             label 'dev-server'
@@ -14,6 +17,16 @@ pipeline {
     }
 
     stages {
+        stage("Checkout") {
+            steps {
+                sh '''
+                docker run --rm -v "$WORKSPACE:/workspace" alpine:3.20 sh -c \
+                    'find /workspace -mindepth 1 -maxdepth 1 -exec rm -rf {} +'
+                '''
+                checkout scm
+            }
+        }
+
         // **************************
         // *** RUN THE UNIT TESTS ***
         // **************************
@@ -21,7 +34,7 @@ pipeline {
             steps{
                 echo "***** Running Unit Tests *****"
                 sh 'docker image build -t ${APP_NAME}:test .'
-                sh 'docker container run -e "PYTHONPATH=/organizational_skills_recommender" -v $(pwd)/Data:/organizational_skills_recommender/Data:ro --name ${APP_NAME}-test --rm ${APP_NAME}:test python -m pytest organizational_skills_recommender/tests/ || echo "No tests found - skipping"'
+                sh 'docker container run -e "PYTHONPATH=/organizational_skills_recommender" -e "PYTHONDONTWRITEBYTECODE=1" -v $(pwd)/Data:/organizational_skills_recommender/Data:ro --name ${APP_NAME}-test --rm ${APP_NAME}:test python -m pytest -p no:cacheprovider organizational_skills_recommender/tests/ || echo "No tests found - skipping"'
                 sh 'docker image rm ${APP_NAME}:test || true'
             }
         }
