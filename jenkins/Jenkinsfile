@@ -60,7 +60,7 @@ pipeline {
                 HOST_URL=$(hostname -I | awk '{print $1}')
                 sleep 20 && bash jenkins/tests/func_test.sh "${HOST_URL}:8000"
                 '''
-                sh 'DOCKER_TAG=test docker compose down --rmi all'
+                sh 'DOCKER_TAG=test docker compose down'
             }
         }
 
@@ -112,7 +112,7 @@ pipeline {
         failure{
             // slackSend (color: "#FF0000", message: "Job FAILED: '${env.JOB_NAME} [${env.BUILD_NUMBER}]' (${env.BUILD_URL})")
             sh 'docker image rm ${APP_NAME}:test &> /dev/null || true'
-            sh 'DOCKER_TAG=test docker compose down --rmi all'
+            sh 'DOCKER_TAG=test docker compose down || true'
         }
 
         // success{
