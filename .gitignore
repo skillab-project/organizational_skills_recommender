@@ -55,6 +55,7 @@ venv.bak/
 *.log
 *.sqlite
 *.db
+*.xlsx
 
 # OS specific
 .DS_Store
