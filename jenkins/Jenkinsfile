@@ -23,7 +23,10 @@ pipeline {
                 docker run --rm -v "$WORKSPACE:/workspace" alpine:3.20 sh -c \
                     'find /workspace -mindepth 1 -maxdepth 1 -exec rm -rf {} +'
                 '''
-                checkout scm
+                script {
+                    def scmVars = checkout scm
+                    env.CHECKED_OUT_BRANCH = scmVars.GIT_BRANCH ?: env.BRANCH_NAME ?: env.GIT_BRANCH ?: ""
+                }
             }
         }
 
@@ -70,8 +73,8 @@ pipeline {
         stage("Push_Image"){
             when {
                 expression {
-                    def branchName = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ""
-                    return branchName.tokenize('/').last() == "main"
+                    def branchName = env.CHECKED_OUT_BRANCH ?: env.BRANCH_NAME ?: env.GIT_BRANCH ?: ""
+                    return branchName == "main" || branchName.endsWith("/main")
                 }
             }
             steps {
@@ -92,8 +95,8 @@ pipeline {
         stage("Deployment"){
             when {
                 expression {
-                    def branchName = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ""
-                    return branchName.tokenize('/').last() == "main"
+                    def branchName = env.CHECKED_OUT_BRANCH ?: env.BRANCH_NAME ?: env.GIT_BRANCH ?: ""
+                    return branchName == "main" || branchName.endsWith("/main")
                 }
             }
 
@@ -101,8 +104,8 @@ pipeline {
                 withCredentials([[$class: 'UsernamePasswordMultiBinding', credentialsId: "${DOCKER_REG_CREDS}", usernameVariable: 'USERNAME', passwordVariable: 'PASSWORD']]){
                     echo "***** Deploy Application *****"
                     sh 'docker login ${DOCKER_REG} -u ${USERNAME} -p ${PASSWORD}'
-                    sh 'docker compose pull'
-                    sh 'docker compose up -d'
+                    sh 'docker compose pull organizational-skills-recommender'
+                    sh 'docker compose up -d organizational-skills-recommender'
                     sh 'docker ps'
                 }
             }
@@ -111,7 +114,7 @@ pipeline {
     post{
         failure{
             // slackSend (color: "#FF0000", message: "Job FAILED: '${env.JOB_NAME} [${env.BUILD_NUMBER}]' (${env.BUILD_URL})")
-            sh 'docker image rm ${APP_NAME}:test &> /dev/null || true'
+            sh 'docker image rm ${APP_NAME}:test >/dev/null 2>&1 || true'
             sh 'DOCKER_TAG=test docker compose down || true'
         }
 
