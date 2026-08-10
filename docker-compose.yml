@@ -3,7 +3,6 @@
 # export APP_NAME="organizational-skills-recommender"
 # export DOCKER_TAG="latest"
 
-version: '3.8'
 services:
     organizational-skills-recommender:
         image: ${DOCKER_REG}${DOCKER_REPO}${APP_NAME}:${DOCKER_TAG}
