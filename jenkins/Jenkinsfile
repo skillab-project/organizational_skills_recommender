@@ -55,7 +55,7 @@ pipeline {
         stage("Test_the_image"){
             steps {
                 echo "***** Running Functional Tests *****"
-                sh 'DOCKER_TAG=test docker compose up -d'
+                sh 'DOCKER_TAG=test docker compose up -d organizational-skills-recommender'
                 sh '''
                 HOST_URL=$(hostname -I | awk '{print $1}')
                 sleep 20 && bash jenkins/tests/func_test.sh "${HOST_URL}:8000"
