@@ -1,6 +1,9 @@
+import os
 import requests
 import logging
-from typing import Iterable, Optional, Union, List
+from functools import lru_cache
+from typing import Dict, Iterable, List, Optional, Set, Union
+from pathlib import Path
 
 # Configure logging
 logging.basicConfig(
@@ -13,13 +16,432 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-API = "https://skillab-tracker.csd.auth.gr/api"
-USERNAME = "***REMOVED***"
-PASSWORD = "***REMOVED***"
+
+def load_env_file() -> None:
+    """Load environment variables from the project-level .env file if present."""
+    env_path = Path(__file__).resolve().parent.parent / ".env"
+    if not env_path.exists():
+        return
+
+    for raw_line in env_path.read_text().splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+load_env_file()
+
+API = os.getenv("SKILLAB_TRACKER_API", "https://skillab-tracker.csd.auth.gr/api")
+USERNAME = os.getenv("SKILLAB_TRACKER_USERNAME")
+PASSWORD = os.getenv("SKILLAB_TRACKER_PASSWORD")
+
+EMPLOYEE_MANAGEMENT_API = os.getenv(
+    "SKILLAB_EMPLOYEE_MGMT_API",
+    "https://portal.skillab-project.eu/employee-management",
+)
+EMPLOYEE_MANAGEMENT_TOKEN = os.getenv("SKILLAB_EMPLOYEE_MGMT_TOKEN")
+
+
+def _build_employee_mgmt_base_urls() -> List[str]:
+    """Build candidate base URLs to support both prefixed and root-host setups."""
+    raw_base = EMPLOYEE_MANAGEMENT_API.rstrip("/")
+    candidates: List[str] = [raw_base]
+
+    if raw_base.endswith("/employee-management"):
+        candidates.append(raw_base[: -len("/employee-management")])
+    else:
+        candidates.append(f"{raw_base}/employee-management")
+
+    # De-duplicate while preserving order.
+    unique_candidates: List[str] = []
+    seen = set()
+    for candidate in candidates:
+        if not candidate or candidate in seen:
+            continue
+        seen.add(candidate)
+        unique_candidates.append(candidate)
+    return unique_candidates
+
+
+def ensure_tracker_credentials() -> None:
+    if not USERNAME or not PASSWORD:
+        raise RuntimeError(
+            "Missing tracker credentials. Set SKILLAB_TRACKER_USERNAME and "
+            "SKILLAB_TRACKER_PASSWORD in the environment or .env file."
+        )
+
+
+def _employee_mgmt_headers(
+    *,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> Dict[str, str]:
+    headers: Dict[str, str] = {}
+    resolved_token = token or EMPLOYEE_MANAGEMENT_TOKEN
+    if resolved_token:
+        headers["Authorization"] = f"Bearer {resolved_token}"
+    if user_organization:
+        headers["X-User-Organization"] = str(user_organization)
+    return headers
+
+
+def _employee_mgmt_get(
+    path: str,
+    *,
+    params: Optional[Dict[str, Union[str, int]]] = None,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> Union[Dict, List]:
+    headers = _employee_mgmt_headers(token=token, user_organization=user_organization)
+    errors: List[str] = []
+
+    for base_url in _build_employee_mgmt_base_urls():
+        url = f"{base_url}{path}"
+        logger.info(f"Calling employee management API: GET {url}")
+        resp = requests.get(url, params=params, headers=headers)
+        logger.info(f"Employee management response status: {resp.status_code}")
+        if resp.status_code == 200:
+            return resp.json()
+        errors.append(f"{url} -> {resp.status_code}: {resp.text}")
+        # Stop early for auth errors because retries on another base URL won't help.
+        if resp.status_code in (401, 403):
+            break
+
+    raise requests.HTTPError(
+        "Employee management GET failed for all base URLs. " + " | ".join(errors)
+    )
+
+
+def api_get_organization_employees(
+    *,
+    organization_id: Optional[int] = None,
+    user_organization: Optional[str] = None,
+    token: Optional[str] = None,
+) -> List[dict]:
+    """Get employees for an organization, or all employees when no org context is provided."""
+    if organization_id is not None:
+        result = _employee_mgmt_get(
+            f"/organizations/{organization_id}/employees",
+            token=token,
+            user_organization=user_organization,
+        )
+    else:
+        result = _employee_mgmt_get(
+            "/employees",
+            token=token,
+            user_organization=user_organization,
+        )
+
+    if isinstance(result, list):
+        return result
+    if isinstance(result, dict) and isinstance(result.get("content"), list):
+        return result["content"]
+    return []
+
+
+def api_get_organization(
+    organization_id: int,
+    *,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> dict:
+    """Get an organization, including its pre-extracted objectives."""
+    result = _employee_mgmt_get(
+        f"/organizations/{organization_id}",
+        token=token,
+        user_organization=user_organization,
+    )
+    return result if isinstance(result, dict) else {}
+
+
+def api_get_organization_departments(
+    organization_id: int,
+    *,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> List[dict]:
+    """Get departments belonging to an organization."""
+    result = _employee_mgmt_get(
+        f"/organizations/{organization_id}/departments",
+        token=token,
+        user_organization=user_organization,
+    )
+    if isinstance(result, list):
+        return result
+    return []
+
+
+def api_get_department(
+    department_id: int,
+    *,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> dict:
+    """Get a department, including its pre-extracted objectives."""
+    result = _employee_mgmt_get(
+        f"/departments/{department_id}",
+        token=token,
+        user_organization=user_organization,
+    )
+    return result if isinstance(result, dict) else {}
+
+
+def api_get_department_employees(
+    department_id: int,
+    *,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> List[dict]:
+    """Get employees belonging to a department."""
+    result = _employee_mgmt_get(
+        f"/departments/{department_id}/employees",
+        token=token,
+        user_organization=user_organization,
+    )
+    if isinstance(result, list):
+        return result
+    return []
+
+
+def get_employee_management_objectives(
+    *,
+    organization_id: Optional[int] = None,
+    department_id: Optional[int] = None,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> dict:
+    """Fetch organization and department objectives already stored by the service."""
+    company_objectives: List[str] = []
+    department_objectives: List[str] = []
+
+    if organization_id is not None:
+        organization = api_get_organization(
+            organization_id,
+            token=token,
+            user_organization=user_organization,
+        )
+        company_objectives = [
+            str(objective).strip()
+            for objective in organization.get("objectives", [])
+            if str(objective).strip()
+        ]
+
+    if department_id is not None:
+        department = api_get_department(
+            department_id,
+            token=token,
+            user_organization=user_organization,
+        )
+        department_objectives = [
+            str(objective).strip()
+            for objective in department.get("objectives", [])
+            if str(objective).strip()
+        ]
+
+    return {
+        "organization_id": organization_id,
+        "department_id": department_id,
+        "company_objectives": company_objectives,
+        "department_objectives": department_objectives,
+    }
+
+
+def get_employee_management_profiles(
+    *,
+    organization_id: int,
+    department_id: Optional[int] = None,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> List[dict]:
+    """Build recommender employee profiles exclusively from Employee Management."""
+    if department_id is not None:
+        employees = api_get_department_employees(
+            department_id,
+            token=token,
+            user_organization=user_organization,
+        )
+    else:
+        employees = api_get_organization_employees(
+            organization_id=organization_id,
+            user_organization=user_organization,
+            token=token,
+        )
+
+    profiles: List[dict] = []
+    for employee in employees:
+        employee_id = employee.get("id")
+        if not isinstance(employee_id, int):
+            continue
+
+        skill_labels: List[str] = []
+        try:
+            entries = api_get_employee_latest_skill_entries(
+                employee_id,
+                token=token,
+                user_organization=user_organization,
+            )
+            for entry in entries:
+                skill_id = entry.get("skillId")
+                if not isinstance(skill_id, int):
+                    continue
+                skill = api_get_employee_mgmt_skill(
+                    skill_id,
+                    token=token,
+                    user_organization=user_organization,
+                )
+                label = skill.get("name") or skill.get("escoId")
+                if label:
+                    skill_labels.append(str(label))
+        except Exception as exc:
+            logger.warning(f"Failed to enrich employee {employee_id} skills: {exc}")
+
+        first_name = str(employee.get("firstName") or "").strip()
+        last_name = str(employee.get("lastName") or "").strip()
+        name = " ".join(part for part in [first_name, last_name] if part).strip()
+
+        profiles.append({
+            "employee_id": str(employee_id),
+            "name": name or str(employee_id),
+            "current_role": str(employee.get("occupationTitle") or ""),
+            "description": "",
+            "skills": list(dict.fromkeys(skill_labels)),
+        })
+
+    return profiles
+
+
+def api_get_employee_latest_skill_entries(
+    employee_id: int,
+    *,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> List[dict]:
+    """Return latest skill entries for an employee from employee-management API."""
+    result = _employee_mgmt_get(
+        f"/employees/{employee_id}/skill-entries/latest",
+        token=token,
+        user_organization=user_organization,
+    )
+    if isinstance(result, list):
+        return result
+    return []
+
+
+@lru_cache(maxsize=4096)
+def api_get_employee_mgmt_skill(
+    skill_id: int,
+    *,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> dict:
+    """Get a skill record by ID from employee-management API."""
+    result = _employee_mgmt_get(
+        f"/skills/{skill_id}",
+        token=token,
+        user_organization=user_organization,
+    )
+    return result if isinstance(result, dict) else {}
+
+
+@lru_cache(maxsize=4096)
+def api_get_employee_mgmt_occupation(
+    occupation_id: int,
+    *,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> dict:
+    """Get an occupation record by ID from employee-management API."""
+    result = _employee_mgmt_get(
+        f"/occupations/{occupation_id}",
+        token=token,
+        user_organization=user_organization,
+    )
+    return result if isinstance(result, dict) else {}
+
+
+def get_employee_company_esco_context(
+    *,
+    organization_id: Optional[int] = None,
+    user_organization: Optional[str] = None,
+    token: Optional[str] = None,
+) -> dict:
+    """Build ESCO context for company employees using employee-management data.
+
+    Returns:
+        dict with employee_ids, esco_skill_ids, esco_occupation_ids.
+    """
+    employees = api_get_organization_employees(
+        organization_id=organization_id,
+        user_organization=user_organization,
+        token=token,
+    )
+
+    employee_ids: Set[int] = set()
+    esco_skill_ids: Set[str] = set()
+    esco_occupation_ids: Set[str] = set()
+
+    for employee in employees:
+        employee_id = employee.get("id")
+        if isinstance(employee_id, int):
+            employee_ids.add(employee_id)
+
+        occupation_id = employee.get("occupationId")
+        if isinstance(occupation_id, int):
+            try:
+                occupation = api_get_employee_mgmt_occupation(
+                    occupation_id,
+                    token=token,
+                    user_organization=user_organization,
+                )
+                esco_id = occupation.get("escoId")
+                if esco_id:
+                    esco_occupation_ids.add(str(esco_id))
+            except Exception as exc:
+                logger.warning(
+                    f"Failed to resolve occupation {occupation_id} for employee {employee_id}: {exc}"
+                )
+
+        if not isinstance(employee_id, int):
+            continue
+        try:
+            skill_entries = api_get_employee_latest_skill_entries(
+                employee_id,
+                token=token,
+                user_organization=user_organization,
+            )
+        except Exception as exc:
+            logger.warning(f"Failed to fetch latest skill entries for employee {employee_id}: {exc}")
+            continue
+
+        for entry in skill_entries:
+            skill_id = entry.get("skillId")
+            if not isinstance(skill_id, int):
+                continue
+            try:
+                skill = api_get_employee_mgmt_skill(
+                    skill_id,
+                    token=token,
+                    user_organization=user_organization,
+                )
+                esco_id = skill.get("escoId")
+                if esco_id:
+                    esco_skill_ids.add(str(esco_id))
+            except Exception as exc:
+                logger.warning(f"Failed to resolve skill {skill_id} for employee {employee_id}: {exc}")
+
+    return {
+        "employees_count": len(employees),
+        "employee_ids": sorted(employee_ids),
+        "esco_skill_ids": sorted(esco_skill_ids),
+        "esco_occupation_ids": sorted(esco_occupation_ids),
+    }
 
 def get_token() -> str:
     """Authenticate and return a Bearer token."""
     try:
+        ensure_tracker_credentials()
         logger.info(f"Authenticating with API: {API}/login")
         res = requests.post(f"{API}/login", json={"username": USERNAME, "password": PASSWORD})
         
@@ -148,6 +570,86 @@ def api_get_jobs(
         raise
     except Exception as e:
         logger.error(f"Unexpected error in api_get_jobs: {e}", exc_info=True)
+        raise
+
+
+def api_get_profiles(
+    *,
+    page: int = 1,
+    page_size: Optional[int] = None,
+    ids: Optional[Iterable[int]] = None,
+    skill_ids: Optional[Iterable[str]] = None,
+    skill_ids_logic: Optional[str] = None,
+    keywords: Optional[Iterable[str]] = None,
+    keywords_logic: Optional[str] = None,
+    sources: Optional[Iterable[str]] = None,
+    source: Optional[str] = None,
+    min_upload_date: Optional[str] = None,
+    max_upload_date: Optional[str] = None,
+    token: Optional[str] = None,
+) -> dict:
+    """Call POST /api/profiles with application/x-www-form-urlencoded body."""
+    try:
+        logger.info("=" * 60)
+        logger.info("API GET PROFILES REQUEST")
+        logger.info(f"Page: {page}, Page size: {page_size}, Source: {source}")
+
+        if token is None:
+            logger.info("No token provided, obtaining new token")
+            token = get_token()
+
+        params = {"page": page}
+        if page_size is not None:
+            params["page_size"] = page_size
+
+        form: List[tuple[str, Union[str, int]]] = []
+
+        def add_list(field: str, values: Optional[Iterable[Union[str, int]]]):
+            if values is None:
+                return
+            for value in values:
+                form.append((field, str(value)))
+
+        add_list("ids", ids)
+        add_list("skill_ids", skill_ids)
+        if skill_ids_logic:
+            form.append(("skill_ids_logic", skill_ids_logic))
+
+        add_list("keywords", keywords)
+        if keywords_logic:
+            form.append(("keywords_logic", keywords_logic))
+
+        # Support both API variants: `sources` list filter and `source` single filter.
+        add_list("sources", sources)
+        if source:
+            form.append(("source", source))
+            form.append(("sources", source))
+
+        if min_upload_date:
+            form.append(("min_upload_date", min_upload_date))
+        if max_upload_date:
+            form.append(("max_upload_date", max_upload_date))
+
+        headers = {"Authorization": f"Bearer {token}"}
+        resp = requests.post(f"{API}/profiles", params=params, headers=headers, data=form)
+
+        logger.info(f"Response status: {resp.status_code}")
+        if resp.status_code != 200:
+            logger.error(f"API request failed with status {resp.status_code}: {resp.text}")
+            raise requests.HTTPError(f"/profiles failed ({resp.status_code}): {resp.text}")
+
+        result = resp.json()
+        profiles_count = result.get("count", 0)
+        items_count = len(result.get("items", []))
+        logger.info(f"API returned {profiles_count} total profiles, {items_count} items in this page")
+        logger.info("=" * 60)
+
+        return result
+    except requests.exceptions.RequestException as e:
+        logger.error(f"Network error during profiles API request: {e}")
+        raise
+    except Exception as e:
+        logger.error(f"Unexpected error in api_get_profiles: {e}", exc_info=True)
         raise
 
 
