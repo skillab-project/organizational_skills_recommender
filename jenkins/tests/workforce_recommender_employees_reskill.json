@@ -1,0 +1,58 @@
+[
+  {
+    "employee_id": "emp-r1",
+    "name": "Kostas A.",
+    "current_role": "AI Engineer",
+    "description": "Designs and deploys LLM-based applications including document extraction pipelines, RAG systems, and internal copilots. Owns model deployment on cloud infrastructure and AI solution architecture for client-facing projects. Leads agile teams and manages technical AI projects end to end.",
+    "skills": ["AI solution architecture", "model deployment", "cloud-based AI platforms", "machine learning engineering", "natural language processing", "agile methodology", "technical project management", "Python"]
+  },
+  {
+    "employee_id": "emp-r2",
+    "name": "Elena V.",
+    "current_role": "Machine Learning Engineer",
+    "description": "Develops and trains deep learning models for NLP and computer vision tasks. Handles data preprocessing, feature engineering, and model evaluation. Experienced with PyTorch and TensorFlow.",
+    "skills": ["machine learning engineering", "deep learning frameworks", "natural language processing", "computer vision", "data preprocessing", "Python", "model evaluation"]
+  },
+  {
+    "employee_id": "emp-r3",
+    "name": "Takis P.",
+    "current_role": "Senior Backend Engineer",
+    "description": "Builds Python microservices and REST APIs. Has recently led integration of third-party AI APIs into products and implemented CI/CD for ML services. Some experience with prompt workflows.",
+    "skills": ["Python", "REST APIs", "API integration", "agile development methodologies", "technical project management", "CI/CD", "Docker"]
+  },
+  {
+    "employee_id": "emp-r4",
+    "name": "Vaso K.",
+    "current_role": "Data Scientist",
+    "description": "Applies statistical modeling and machine learning to business problems. Works on customer segmentation, predictive analytics, and builds ML pipelines end to end.",
+    "skills": ["machine learning engineering", "data preprocessing", "statistical modeling", "Python", "SQL", "data visualization", "ETL pipelines"]
+  },
+  {
+    "employee_id": "emp-r5",
+    "name": "Petros M.",
+    "current_role": "DevOps Engineer",
+    "description": "Manages container platforms, GPU clusters for ML workloads, and cloud infrastructure on AWS. Experienced with MLOps tooling including MLflow and SageMaker.",
+    "skills": ["DevOps for AI", "cloud-based AI platforms", "Kubernetes", "Docker", "model deployment", "CI/CD", "AWS"]
+  },
+  {
+    "employee_id": "emp-r6",
+    "name": "Anna D.",
+    "current_role": "Frontend Engineer",
+    "description": "Builds user interfaces and designs human-computer interaction flows for enterprise tools. Limited AI experience; primarily focused on React and component systems.",
+    "skills": ["React", "TypeScript", "human-computer interaction", "UX design", "frontend architecture", "design systems"]
+  },
+  {
+    "employee_id": "emp-r7",
+    "name": "Stratos L.",
+    "current_role": "Product Manager",
+    "description": "Manages product roadmaps for SaaS tools. Recently managing an AI copilot product line, coordinating ML engineers and clients. Handles stakeholder alignment and requirements definition.",
+    "skills": ["technical project management", "agile development methodologies", "stakeholder management", "product roadmapping", "AI product strategy", "requirements analysis"]
+  },
+  {
+    "employee_id": "emp-r8",
+    "name": "Iro N.",
+    "current_role": "Junior Backend Engineer",
+    "description": "Recently joined the team. Works on bug fixes and small features in Python services. No AI or ML experience yet.",
+    "skills": ["Python", "SQL", "REST APIs", "Git"]
+  }
+]

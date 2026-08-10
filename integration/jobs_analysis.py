@@ -31,7 +31,67 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", save=False, my_company_rows=20, load_files=True, create_visualizations=True, n_skills=20):
+def _normalize_esco_values(values) -> set:
+    normalized = set()
+    for value in values or []:
+        if value is None:
+            continue
+        normalized.add(str(value))
+    return normalized
+
+
+def _split_company_competition(
+    df: pd.DataFrame,
+    *,
+    my_company_rows: int,
+    company_skill_ids=None,
+    company_occupation_ids=None,
+):
+    """Split by employee-derived ESCO signals, fallback to positional split."""
+    company_skill_ids_set = _normalize_esco_values(company_skill_ids)
+    company_occupation_ids_set = _normalize_esco_values(company_occupation_ids)
+
+    use_employee_context = bool(company_skill_ids_set or company_occupation_ids_set)
+    if not use_employee_context:
+        logger.info(
+            f"No employee ESCO context provided. Falling back to first {my_company_rows} rows split."
+        )
+        return df.iloc[:my_company_rows].copy(), df.iloc[my_company_rows:].copy()
+
+    def _row_matches_company(row: pd.Series) -> bool:
+        row_skills = _normalize_esco_values(row.get("skills", []))
+        row_occupations = _normalize_esco_values(row.get("occupations", []))
+        return bool(row_skills & company_skill_ids_set) or bool(row_occupations & company_occupation_ids_set)
+
+    company_mask = df.apply(_row_matches_company, axis=1)
+    my_company_df = df[company_mask].copy()
+    competition_df = df[~company_mask].copy()
+
+    logger.info(
+        "Split using employee-management context: "
+        f"company rows={len(my_company_df)}, competition rows={len(competition_df)}"
+    )
+
+    if my_company_df.empty:
+        logger.warning(
+            "Employee context produced 0 company rows. Falling back to first-N split for robustness."
+        )
+        return df.iloc[:my_company_rows].copy(), df.iloc[my_company_rows:].copy()
+
+    return my_company_df, competition_df
+
+
+def preprocess_data(
+    source_data,
+    llm_output_file="occupation_sector_llm.csv",
+    save=False,
+    my_company_rows=20,
+    load_files=True,
+    create_visualizations=True,
+    n_skills=20,
+    company_skill_ids=None,
+    company_occupation_ids=None,
+):
     """
     Process job data and generate recommendations using LLM classification.
     
@@ -120,18 +180,24 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
         occupations_matrix_df.to_csv(occupations_binary_matrix, index=False, encoding='utf-8')
         logger.info(f"Saved occupations matrix to: {occupations_binary_matrix}")
         
-        # Split occupations matrix into "my_company" and "competition" datasets
-        logger.info(f"Splitting occupations matrix: first {my_company_rows} rows -> my_company, rest -> competition")
-        
-        # Validate my_company_rows parameter
-        total_rows = len(occupations_matrix_df)
+        # Split source rows by employee-management ESCO context (or fallback to first-N)
+        total_rows = len(df)
         if my_company_rows > total_rows:
-            logger.warning(f"my_company_rows ({my_company_rows}) exceeds total rows ({total_rows}). Using all rows for my_company.")
+            logger.warning(
+                f"my_company_rows ({my_company_rows}) exceeds total rows ({total_rows}). Using all rows for my_company."
+            )
             my_company_rows = total_rows
-        
-        # Split the dataframe
-        my_company_df = occupations_matrix_df.iloc[:my_company_rows].copy()
-        competition_df = occupations_matrix_df.iloc[my_company_rows:].copy()
+
+        source_my_company_df, source_competition_df = _split_company_competition(
+            df,
+            my_company_rows=my_company_rows,
+            company_skill_ids=company_skill_ids,
+            company_occupation_ids=company_occupation_ids,
+        )
+
+        # Keep matrix columns aligned to selected source rows.
+        my_company_df = occupations_matrix_df.loc[source_my_company_df.index].copy()
+        competition_df = occupations_matrix_df.loc[source_competition_df.index].copy()
         
         logger.info(f"my_company dataset shape: {my_company_df.shape}")
         logger.info(f"competition dataset shape: {competition_df.shape}")
@@ -316,35 +382,49 @@ def compare_occupations(my_company_df: pd.DataFrame = None,
     my_company_first_row = pd.to_numeric(my_company_first_row, errors='coerce')
     competition_first_row = pd.to_numeric(competition_first_row, errors='coerce')
     
-    # Get top n_occupations columns
-    my_company_occupations = my_company_first_row.index[:n_occupations]
-    competition_occupations = competition_first_row.index[:n_occupations]
+    # Normalize: convert raw counts to proportions (divide by total sum)
+    my_company_total = my_company_first_row.sum()
+    competition_total = competition_first_row.sum()
+    if my_company_total > 0:
+        my_company_first_row = my_company_first_row / my_company_total
+    if competition_total > 0:
+        competition_first_row = competition_first_row / competition_total
     
-    # Find common occupations - well represented
-    common_columns = my_company_occupations.intersection(competition_occupations)
-    logger.info(f"Common occupations: {list(common_columns)}")
+    # Find ALL occupations present in both datasets (non-zero in both)
+    my_nonzero = my_company_first_row[my_company_first_row > 0].index
+    comp_nonzero = competition_first_row[competition_first_row > 0].index
+    all_common = my_nonzero.intersection(comp_nonzero)
     
-    # Find columns unique to my company
-    only_in_my_company = my_company_occupations.difference(competition_occupations)
-    logger.info(f"Occupations only in company: {list(only_in_my_company)}")
+    # Sort common occupations by competition weight descending, keep top n_occupations
+    common_sorted_by_competition = competition_first_row[all_common].sort_values(ascending=False)
+    common_columns = common_sorted_by_competition.index[:n_occupations]
+    logger.info(f"Common occupations (top {n_occupations} by competition weight): {list(common_columns)}")
     
-    # Find columns unique to the competition - missing in my company
-    only_in_competition = competition_occupations.difference(my_company_occupations)
-    logger.info(f"Missing occupations (only in competition): {list(only_in_competition)}")
+    # only_in_company: top n_occupations from my_company that are NOT in common set
+    my_company_only = my_company_first_row.drop(common_columns, errors='ignore')
+    my_company_only = my_company_only[my_company_only > 0].sort_values(ascending=False)
+    only_in_my_company = my_company_only.index[:n_occupations]
+    logger.info(f"Occupations only in company (top {n_occupations}): {list(only_in_my_company)}")
+    
+    # only_in_competition: top n_occupations from competition that are NOT in common set
+    competition_only = competition_first_row.drop(common_columns, errors='ignore')
+    competition_only = competition_only[competition_only > 0].sort_values(ascending=False)
+    only_in_competition = competition_only.index[:n_occupations]
+    logger.info(f"Missing occupations - only in competition (top {n_occupations}): {list(only_in_competition)}")
     
     # Create results dictionary
     results = {}
     
-    # For common occupations, calculate and sort by density difference
-    if len(common_columns) > 0:  # Only create DataFrame if there are common occupations
+    # For common occupations, calculate and sort by competition weight descending
+    if len(common_columns) > 0:
         common_occupations_diff = pd.DataFrame()
         common_occupations_diff['occupation'] = common_columns
         common_occupations_diff['company_count'] = my_company_first_row[common_columns].values
         common_occupations_diff['competition_count'] = competition_first_row[common_columns].values
         common_occupations_diff['difference'] = common_occupations_diff['company_count'] - common_occupations_diff['competition_count']
-        common_occupations_diff = common_occupations_diff.sort_values('difference', ascending=False)
+        common_occupations_diff = common_occupations_diff.sort_values('competition_count', ascending=False)
         
-        logger.info(f"Common occupations sorted by count difference:\n{common_occupations_diff}")
+        logger.info(f"Common occupations sorted by competition weight:\n{common_occupations_diff}")
         results['common'] = common_occupations_diff
     else:
         logger.warning("No common occupations found between the two distributions")
