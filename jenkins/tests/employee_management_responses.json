@@ -1,0 +1,76 @@
+{
+  "organization": {
+    "id": 7,
+    "name": "My Company",
+    "location": "Thessaloniki",
+    "sectors": ["Information technology"],
+    "objectives": ["Expand service capabilities by adopting AI technologies and building internal AI expertise, transforming the Software Engineer role into an AI Engineer capable of delivering AI-enabled solutions to clients. Initial focus use cases include document processing, internal copilots, and customer support assistants."]
+  },
+  "department": {
+    "id": 11,
+    "name": "Engineering",
+    "organizationId": 7,
+    "managerId": 101,
+    "managerFirstName": "Alex",
+    "managerLastName": "P.",
+    "objectives": ["Build a pilot AI engineering team by defining the AI Engineer role and developing the capabilities needed to deliver AI-based services to clients."]
+  },
+  "organizationEmployees": [
+    {
+      "id": 101,
+      "firstName": "Alex",
+      "lastName": "P.",
+      "email": "alex@example.test",
+      "hireDate": "2023-01-15",
+      "departmentId": 11,
+      "departmentName": "Engineering",
+      "organizationId": 7,
+      "occupationId": 501,
+      "occupationTitle": "Machine Learning Engineer",
+      "skillEntryIds": [9001, 9002]
+    }
+  ],
+  "departmentEmployees": [
+    {
+      "id": 101,
+      "firstName": "Alex",
+      "lastName": "P.",
+      "email": "alex@example.test",
+      "hireDate": "2023-01-15",
+      "departmentId": 11,
+      "departmentName": "Engineering",
+      "organizationId": 7,
+      "occupationId": 501,
+      "occupationTitle": "Machine Learning Engineer",
+      "skillEntryIds": [9001, 9002]
+    }
+  ],
+  "latestSkillEntries": {
+    "101": [
+      {"skillId": 301, "skillName": "Python programming", "rating": 4.5},
+      {"skillId": 302, "skillName": "Machine learning", "rating": 4.0}
+    ]
+  },
+  "skills": {
+    "301": {
+      "id": 301,
+      "name": "Python programming",
+      "description": "Use the Python programming language.",
+      "escoId": "http://data.europa.eu/esco/skill/python"
+    },
+    "302": {
+      "id": 302,
+      "name": "Machine learning",
+      "description": "Develop machine learning models.",
+      "escoId": "http://data.europa.eu/esco/skill/machine-learning"
+    }
+  },
+  "occupations": {
+    "501": {
+      "id": 501,
+      "title": "Machine Learning Engineer",
+      "description": "Designs and deploys machine learning systems.",
+      "escoId": "http://data.europa.eu/esco/occupation/machine-learning-engineer"
+    }
+  }
+}

@@ -5,6 +5,7 @@ and inspect intermediate results for quality.
 These tests require:
 - LLM_API_URL and LLM_API_TOKEN environment variables (or .env file)
 - Network access to Tracker API (https://skillab-tracker.csd.auth.gr/api)
+- Employee Management credentials and network access
 
 Run with: pytest test_workforce_recommender_intermediate.py -v -s
 """
@@ -47,11 +48,19 @@ AI_RELATED_TERMS = {
 
 def load_test_payload() -> dict:
     test_dir = Path(__file__).resolve().parent
-    other_inputs = json.loads((test_dir / "workforce_recommender_inputs.json").read_text())
+    return json.loads((test_dir / "workforce_recommender_inputs.json").read_text())
+
+
+def load_employee_management_responses() -> dict:
+    test_dir = Path(__file__).resolve().parent
+    return json.loads((test_dir / "employee_management_responses.json").read_text())
+
+
+def load_test_objective() -> dict:
+    responses = load_employee_management_responses()
     return {
-        "organization_id": 7,
-        "department_id": 11,
-        **{key: value for key, value in other_inputs.items() if key != "objective"},
+        "company_objectives": responses["organization"]["objectives"],
+        "department_objectives": responses["department"]["objectives"],
     }
 
 
@@ -75,11 +84,7 @@ class TestObjectiveSkillExtraction:
 
     @pytest.fixture(scope="class")
     def objective_skills(self):
-        payload_data = load_test_payload()
-        objective_data = json.loads(
-            (Path(__file__).resolve().parent / "workforce_recommender_inputs.json").read_text()
-        )["objective"]
-        objective = ObjectiveIn(**objective_data)
+        objective = ObjectiveIn(**load_test_objective())
         extractor = SkillExtractor()
         labels = extract_objective_skills(objective, extractor)
         return labels

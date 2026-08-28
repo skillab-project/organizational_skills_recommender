@@ -31,16 +31,6 @@ def fake_analysis_response() -> dict:
     }
 
 
-def fake_company_context(**kwargs) -> dict:
-    return {
-        "source": "employee-management",
-        "employees_count": 3,
-        "employee_ids": [10, 11, 12],
-        "esco_skill_ids": ["skill-1"],
-        "esco_occupation_ids": ["occupation-1"],
-    }
-
-
 def print_get_request_and_response(path: str, params: dict, response) -> None:
     print(f"\nENDPOINT: GET {response.request.url}")
     print("REQUEST QUERY PARAMETERS:")
@@ -53,17 +43,29 @@ def print_get_request_and_response(path: str, params: dict, response) -> None:
     print(json.dumps(response_body, indent=2, sort_keys=True) if isinstance(response_body, (dict, list)) else response_body)
 
 
-def configure_gap_endpoint_mocks(monkeypatch) -> None:
+def configure_gap_endpoint_mocks(monkeypatch) -> list[dict]:
+    context_calls: list[dict] = []
+
+    def fake_employee_company_esco_context(**kwargs) -> dict:
+        context_calls.append(kwargs)
+        return {
+            "employees_count": 3,
+            "employee_ids": [10, 11, 12],
+            "esco_skill_ids": ["skill-1"],
+            "esco_occupation_ids": ["occupation-1"],
+        }
+
     monkeypatch.setattr(main, "fetch_jobs_data", fake_jobs_response)
-    monkeypatch.setattr(main, "fetch_company_context", fake_company_context)
+    monkeypatch.setattr(main, "get_employee_company_esco_context", fake_employee_company_esco_context)
     monkeypatch.setattr(skills_analysis, "preprocess_data", lambda *args, **kwargs: fake_analysis_response())
     monkeypatch.setattr(jobs_analysis, "preprocess_data", lambda *args, **kwargs: fake_analysis_response())
+    return context_calls
 
 
 def test_skill_gap_analysis_endpoint_uses_employee_management_context(monkeypatch):
-    configure_gap_endpoint_mocks(monkeypatch)
+    context_calls = configure_gap_endpoint_mocks(monkeypatch)
     client = TestClient(main.app)
-    params = {"organization_id": 7, "load_files": False}
+    params = {"organization_id": 7, "user_organization": "tenant-7", "load_files": False}
 
     response = client.get("/skill-gap-analysis/1", params=params)
     print_get_request_and_response("/skill-gap-analysis/1", params, response)
@@ -78,10 +80,11 @@ def test_skill_gap_analysis_endpoint_uses_employee_management_context(monkeypatc
         "company_esco_skills_count": 1,
         "company_esco_occupations_count": 1,
     }
+    assert context_calls == [{"organization_id": 7, "user_organization": "tenant-7"}]
 
 
 def test_job_recommendations_endpoint_supports_jobs_gap_analysis(monkeypatch):
-    configure_gap_endpoint_mocks(monkeypatch)
+    context_calls = configure_gap_endpoint_mocks(monkeypatch)
     client = TestClient(main.app)
     params = {
         "analysis_type": "jobs",
@@ -96,11 +99,12 @@ def test_job_recommendations_endpoint_supports_jobs_gap_analysis(monkeypatch):
     body = response.json()
     assert body["count"] == 2
     assert body["analysis_results"]["company_context"]["source"] == "employee-management"
+    assert context_calls == [{"organization_id": 7, "user_organization": None}]
 
 
 def test_job_recommendations_endpoint_rejects_invalid_analysis_type(monkeypatch):
     monkeypatch.setattr(main, "fetch_jobs_data", fake_jobs_response)
-    monkeypatch.setattr(main, "fetch_company_context", fake_company_context)
+    monkeypatch.setattr(main, "get_employee_company_esco_context", lambda **kwargs: {})
     client = TestClient(main.app, raise_server_exceptions=False)
     params = {"analysis_type": "invalid", "organization_id": 7}
 

@@ -1,8 +1,4 @@
 {
-  "objective": {
-    "company_objective": "Expand service capabilities by adopting AI technologies and building internal AI expertise, transforming the Software Engineer role into an AI Engineer (focused on integration and applications) capable of delivering AI-enabled solutions to clients. Context: outsourcing IT company transitioning to AI-enabled services. Timeline: 6-9 months pilot phase. KPI: AI-enabled team of 5 developers (2 senior + 3 mid-level), 2-3 AI use cases implemented (internal or client-facing), and at least 1 AI solution delivered or tested with a client. Initial focus use cases: document processing and extraction, internal copilots for developer and operations support, and customer support assistants.",
-    "department_objective": "Build a pilot AI engineering team by defining the AI Engineer role (focused on integration and applications) and developing the capabilities needed to deliver AI-based services to clients."
-  },
   "market_page_size": 30,
   "top_market_skills": 8,
   "reskill_threshold": 0.55

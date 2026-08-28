@@ -18,8 +18,8 @@ WORKFORCE_GAP_REQUEST_EXAMPLE = {
 
 WORKFORCE_GAP_RESKILL_RESPONSE_EXAMPLE = {
     "objective": {
-        "company_objective": "Expand service capabilities by adopting AI technologies.",
-        "department_objective": "Build a pilot AI engineering team.",
+        "company_objectives": ["Expand service capabilities by adopting AI technologies."],
+        "department_objectives": ["Build a pilot AI engineering team."],
     },
     "target_role": {
         "id": "http://data.europa.eu/esco/occupation/example",
@@ -55,8 +55,8 @@ WORKFORCE_GAP_RESKILL_RESPONSE_EXAMPLE = {
 
 WORKFORCE_GAP_EXTERNAL_HIRE_RESPONSE_EXAMPLE = {
     "objective": {
-        "company_objective": "Expand service capabilities by adopting AI technologies.",
-        "department_objective": "Build a pilot AI engineering team.",
+        "company_objectives": ["Expand service capabilities by adopting AI technologies."],
+        "department_objectives": ["Build a pilot AI engineering team."],
     },
     "target_role": {
         "id": "http://data.europa.eu/esco/occupation/example",
