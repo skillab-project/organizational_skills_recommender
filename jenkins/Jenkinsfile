@@ -37,7 +37,20 @@ pipeline {
             steps{
                 echo "***** Running Unit Tests *****"
                 sh 'docker image build -t ${APP_NAME}:test .'
-                sh 'docker container run -e "PYTHONPATH=/organizational_skills_recommender" -e "PYTHONDONTWRITEBYTECODE=1" -v $(pwd)/Data:/organizational_skills_recommender/Data:ro --name ${APP_NAME}-test --rm ${APP_NAME}:test python -m pytest -p no:cacheprovider organizational_skills_recommender/tests/ || echo "No tests found - skipping"'
+                sh '''
+                docker container run \
+                    -e "PYTHONPATH=/organizational_skills_recommender" \
+                    -e "PYTHONDONTWRITEBYTECODE=1" \
+                    -v $(pwd)/Data:/organizational_skills_recommender/Data:ro \
+                    --name ${APP_NAME}-test \
+                    --rm ${APP_NAME}:test \
+                    python -m pytest -p no:cacheprovider -q \
+                        jenkins/tests/test_employee_management_queries.py \
+                        jenkins/tests/test_employee_management_transport.py \
+                        jenkins/tests/test_gap_analysis_endpoints.py \
+                        jenkins/tests/test_workforce_recommender_endpoint.py \
+                        jenkins/tests/test_production_entrypoint.py
+                '''
                 sh 'docker image rm ${APP_NAME}:test || true'
             }
         }
