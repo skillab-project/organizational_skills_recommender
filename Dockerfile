@@ -21,7 +21,7 @@ FROM test AS development
 COPY requirements-development.txt .
 RUN python -m pip install --no-compile -r requirements-development.txt
 
-FROM python:3.11-alpine AS production
+FROM python:3.11-slim AS production
 
 ENV INSTALL_PATH=/organizational_skills_recommender \
 	PYTHONDONTWRITEBYTECODE=1 \
@@ -35,8 +35,8 @@ RUN python -m pip install --upgrade pip \
 		\( -name tests -o -name test \) -prune -exec rm -rf '{}' +
 
 COPY main.py analysis.py external_queries.py ./
-COPY integration/__init__.py integration/external_queries.py integration/workforce_recommender.py ./integration/
-COPY integration/esco_mapping/ ./integration/esco_mapping/
+COPY integration/ ./integration/
+COPY organizational_skills_recommender/ ./organizational_skills_recommender/
 
 EXPOSE 8012
 
