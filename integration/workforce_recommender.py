@@ -62,8 +62,6 @@ class EmployeeProfileIn(BaseModel):
 
 
 class ObjectiveIn(BaseModel):
-    company_objective: str = ""
-    department_objective: str = ""
     company_objectives: List[str] = Field(default_factory=list)
     department_objectives: List[str] = Field(default_factory=list)
 
@@ -71,11 +69,11 @@ class ObjectiveIn(BaseModel):
 class WorkforceRecommendationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    organization_id: int
-    department_id: Optional[int] = None
-    market_page_size: int = 100
-    top_market_skills: int = 12
-    reskill_threshold: float = 0.6
+    organization_id: int = Field(gt=0)
+    department_id: Optional[int] = Field(default=None, gt=0)
+    market_page_size: int = Field(default=100, ge=1, le=1000)
+    top_market_skills: int = Field(default=12, ge=1, le=100)
+    reskill_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
 
 
 def normalize_llm_base_url(api_url: str) -> str:
@@ -388,12 +386,9 @@ def resolve_occupation_label(occupation_id: Optional[str], fallback: str) -> str
 
 
 def build_query_keywords(objective: ObjectiveIn) -> List[str]:
-    keywords = (
-        objective.company_objectives
-        + objective.department_objectives
-        + [objective.company_objective, objective.department_objective]
+    return dedupe_preserve_order(
+        objective.company_objectives + objective.department_objectives
     )
-    return dedupe_preserve_order([keyword for keyword in keywords if keyword])
 
 
 def build_objective_context(objective: ObjectiveIn) -> str:
@@ -402,10 +397,6 @@ def build_objective_context(objective: ObjectiveIn) -> str:
         *[f"Company objective: {item}" for item in objective.company_objectives],
         *[f"Department objective: {item}" for item in objective.department_objectives],
     ]
-    if not objective.company_objectives and objective.company_objective:
-        parts.append(f"Company objective: {objective.company_objective}")
-    if not objective.department_objectives and objective.department_objective:
-        parts.append(f"Department objective: {objective.department_objective}")
     return "\n".join([part for part in parts if part])
 
 
@@ -421,8 +412,6 @@ def resolve_employee_management_objectives(
     department_objectives = dedupe_preserve_order(stored["department_objectives"])
 
     return ObjectiveIn(
-        company_objective=company_objectives[0] if company_objectives else "",
-        department_objective=department_objectives[0] if department_objectives else "",
         company_objectives=company_objectives,
         department_objectives=department_objectives,
     )

@@ -2,82 +2,21 @@ from typing import Union
 from pathlib import Path
 import sys
 
-from fastapi import Body, FastAPI
-
-from external_queries import api_get_jobs
-from analysis import recommend_jobs
-
 INTEGRATION_DIR = Path(__file__).resolve().parent / "integration"
 if str(INTEGRATION_DIR) not in sys.path:
     sys.path.insert(0, str(INTEGRATION_DIR))
 
+from fastapi import Body, FastAPI
+
+from external_queries import api_get_jobs
+from analysis import recommend_jobs
 from workforce_recommender import WorkforceRecommendationRequest, recommend_workforce_strategy
 
 app = FastAPI()
 
 WORKFORCE_GAP_REQUEST_EXAMPLE = {
-    "employees": [
-        {
-            "employee_id": "emp-1",
-            "name": "Alex P.",
-            "current_role": "Backend Engineer",
-            "description": "Builds Python services, APIs, data pipelines, and automation for internal analytics products.",
-            "skills": ["Python", "FastAPI", "REST APIs", "SQL", "Data pipelines"],
-        },
-        {
-            "employee_id": "emp-2",
-            "name": "Maria K.",
-            "current_role": "Data Analyst",
-            "description": "Works on dashboards, KPI tracking, experimentation analysis, and stakeholder reporting.",
-            "skills": ["SQL", "Power BI", "Data visualization", "Reporting", "Statistics"],
-        },
-        {
-            "employee_id": "emp-3",
-            "name": "Nikos T.",
-            "current_role": "Machine Learning Engineer",
-            "description": "Develops ML models, prompt workflows, vector search prototypes, and model evaluation tooling.",
-            "skills": ["Machine learning", "Prompt engineering", "Model evaluation", "Python", "Vector search"],
-        },
-        {
-            "employee_id": "emp-4",
-            "name": "Eleni S.",
-            "current_role": "Frontend Engineer",
-            "description": "Builds internal product interfaces, shared component systems, and employee-facing web applications.",
-            "skills": ["React", "TypeScript", "Design systems", "Frontend architecture", "User interfaces"],
-        },
-        {
-            "employee_id": "emp-5",
-            "name": "Giorgos L.",
-            "current_role": "DevOps Engineer",
-            "description": "Owns cloud infrastructure, CI/CD pipelines, container platforms, and observability tooling across teams.",
-            "skills": ["Docker", "Kubernetes", "CI/CD", "Terraform", "Cloud infrastructure"],
-        },
-        {
-            "employee_id": "emp-6",
-            "name": "Sophia R.",
-            "current_role": "Product Manager",
-            "description": "Defines product direction, aligns stakeholders, writes requirements, and coordinates delivery for digital initiatives.",
-            "skills": ["Product strategy", "Roadmapping", "Stakeholder management", "Discovery", "Requirements"],
-        },
-        {
-            "employee_id": "emp-7",
-            "name": "Dimitris V.",
-            "current_role": "Data Engineer",
-            "description": "Designs ingestion pipelines, batch processing jobs, feature stores, and data quality checks for analytics and ML teams.",
-            "skills": ["Python", "ETL", "Data warehousing", "Spark", "Feature engineering"],
-        },
-        {
-            "employee_id": "emp-8",
-            "name": "Irene M.",
-            "current_role": "AI Engineer",
-            "description": "Builds retrieval systems, orchestrates LLM workflows, evaluates generative AI applications, and integrates vector search into products.",
-            "skills": ["LLM applications", "Retrieval augmented generation", "Vector databases", "Prompt engineering", "Python"],
-        },
-    ],
-    "objective": {
-        "company_objective": "Expand service capabilities by adopting AI technologies and building internal AI expertise, transforming the Software Engineer role into an AI Engineer (focused on integration and applications) capable of delivering AI-enabled solutions to clients. Context: outsourcing IT company transitioning to AI-enabled services. Timeline: 6-9 months pilot phase. KPI: AI-enabled team of 5 developers (2 senior + 3 mid-level), 2-3 AI use cases implemented (internal or client-facing), and at least 1 AI solution delivered or tested with a client. Initial focus use cases: document processing and extraction, internal copilots for developer and operations support, and customer support assistants.",
-        "department_objective": "Build a pilot AI engineering team by defining the AI Engineer role (focused on integration and applications) and developing the capabilities needed to deliver AI-based services to clients.",
-    },
+    "organization_id": 7,
+    "department_id": 11,
     "market_page_size": 30,
     "top_market_skills": 8,
     "reskill_threshold": 0.55,
@@ -85,8 +24,8 @@ WORKFORCE_GAP_REQUEST_EXAMPLE = {
 
 WORKFORCE_GAP_RESKILL_RESPONSE_EXAMPLE = {
     "objective": {
-        "company_objective": "Expand service capabilities by adopting AI technologies.",
-        "department_objective": "Build a pilot AI engineering team.",
+        "company_objectives": ["Expand service capabilities by adopting AI technologies."],
+        "department_objectives": ["Build a pilot AI engineering team."],
     },
     "target_role": {
         "id": "http://data.europa.eu/esco/occupation/example",
@@ -122,8 +61,8 @@ WORKFORCE_GAP_RESKILL_RESPONSE_EXAMPLE = {
 
 WORKFORCE_GAP_EXTERNAL_HIRE_RESPONSE_EXAMPLE = {
     "objective": {
-        "company_objective": "Expand service capabilities by adopting AI technologies.",
-        "department_objective": "Build a pilot AI engineering team.",
+        "company_objectives": ["Expand service capabilities by adopting AI technologies."],
+        "department_objectives": ["Build a pilot AI engineering team."],
     },
     "target_role": {
         "id": "http://data.europa.eu/esco/occupation/example",

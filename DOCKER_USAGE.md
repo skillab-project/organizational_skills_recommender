@@ -131,10 +131,9 @@ Create a `.env` file in the project root:
 
 ```bash
 # .env file
-OPENAI_API_KEY=your_openai_api_key_here
-BUILD_DATE=2024-01-01T00:00:00Z
-VCS_REF=abc123
-VERSION=1.0.0
+SKILLAB_EMPLOYEE_MANAGEMENT_API=https://portal.skillab-project.eu/employee-management
+SKILLAB_EMPLOYEE_MANAGEMENT_TOKEN=your-employee-management-token
+SKILLAB_EMPLOYEE_MANAGEMENT_USER_ORGANIZATION=your-organization-id
 ```
 
 ### Volume Mounts

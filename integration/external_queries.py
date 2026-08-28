@@ -37,11 +37,29 @@ API = os.getenv("SKILLAB_TRACKER_API", "https://skillab-tracker.csd.auth.gr/api"
 USERNAME = os.getenv("SKILLAB_TRACKER_USERNAME")
 PASSWORD = os.getenv("SKILLAB_TRACKER_PASSWORD")
 
-EMPLOYEE_MANAGEMENT_API = os.getenv(
+def _first_environment_value(*names: str, default: Optional[str] = None) -> Optional[str]:
+    """Return the first configured non-empty environment value."""
+    for name in names:
+        value = os.getenv(name)
+        if value:
+            return value
+    return default
+
+
+EMPLOYEE_MANAGEMENT_API = _first_environment_value(
+    "SKILLAB_EMPLOYEE_MANAGEMENT_API",
     "SKILLAB_EMPLOYEE_MGMT_API",
-    "https://portal.skillab-project.eu/employee-management",
+    default="https://portal.skillab-project.eu/employee-management",
 )
-EMPLOYEE_MANAGEMENT_TOKEN = os.getenv("SKILLAB_EMPLOYEE_MGMT_TOKEN")
+EMPLOYEE_MANAGEMENT_TOKEN = _first_environment_value(
+    "SKILLAB_EMPLOYEE_MANAGEMENT_TOKEN",
+    "SKILLAB_EMPLOYEE_MGMT_TOKEN",
+)
+EMPLOYEE_MANAGEMENT_USER_ORGANIZATION = _first_environment_value(
+    "SKILLAB_EMPLOYEE_MANAGEMENT_USER_ORGANIZATION",
+    "SKILLAB_EMPLOYEE_MGMT_USER_ORGANIZATION",
+)
+EMPLOYEE_MANAGEMENT_TIMEOUT_SECONDS = 30
 
 
 def _build_employee_mgmt_base_urls() -> List[str]:
@@ -82,8 +100,9 @@ def _employee_mgmt_headers(
     resolved_token = token or EMPLOYEE_MANAGEMENT_TOKEN
     if resolved_token:
         headers["Authorization"] = f"Bearer {resolved_token}"
-    if user_organization:
-        headers["X-User-Organization"] = str(user_organization)
+    resolved_organization = user_organization or EMPLOYEE_MANAGEMENT_USER_ORGANIZATION
+    if resolved_organization:
+        headers["X-User-Organization"] = str(resolved_organization)
     return headers
 
 
@@ -100,7 +119,12 @@ def _employee_mgmt_get(
     for base_url in _build_employee_mgmt_base_urls():
         url = f"{base_url}{path}"
         logger.info(f"Calling employee management API: GET {url}")
-        resp = requests.get(url, params=params, headers=headers)
+        resp = requests.get(
+            url,
+            params=params,
+            headers=headers,
+            timeout=EMPLOYEE_MANAGEMENT_TIMEOUT_SECONDS,
+        )
         logger.info(f"Employee management response status: {resp.status_code}")
         if resp.status_code == 200:
             return resp.json()
@@ -216,17 +240,23 @@ def get_employee_management_objectives(
     company_objectives: List[str] = []
     department_objectives: List[str] = []
 
+    def normalize_objectives(payload: dict) -> List[str]:
+        objectives = payload.get("objectives")
+        if not isinstance(objectives, list):
+            return []
+        return [
+            objective.strip()
+            for objective in objectives
+            if isinstance(objective, str) and objective.strip()
+        ]
+
     if organization_id is not None:
         organization = api_get_organization(
             organization_id,
             token=token,
             user_organization=user_organization,
         )
-        company_objectives = [
-            str(objective).strip()
-            for objective in organization.get("objectives", [])
-            if str(objective).strip()
-        ]
+        company_objectives = normalize_objectives(organization)
 
     if department_id is not None:
         department = api_get_department(
@@ -234,11 +264,7 @@ def get_employee_management_objectives(
             token=token,
             user_organization=user_organization,
         )
-        department_objectives = [
-            str(objective).strip()
-            for objective in department.get("objectives", [])
-            if str(objective).strip()
-        ]
+        department_objectives = normalize_objectives(department)
 
     return {
         "organization_id": organization_id,
@@ -271,6 +297,8 @@ def get_employee_management_profiles(
 
     profiles: List[dict] = []
     for employee in employees:
+        if not isinstance(employee, dict):
+            continue
         employee_id = employee.get("id")
         if not isinstance(employee_id, int):
             continue
@@ -283,6 +311,8 @@ def get_employee_management_profiles(
                 user_organization=user_organization,
             )
             for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
                 skill_id = entry.get("skillId")
                 if not isinstance(skill_id, int):
                     continue
@@ -383,6 +413,8 @@ def get_employee_company_esco_context(
     esco_occupation_ids: Set[str] = set()
 
     for employee in employees:
+        if not isinstance(employee, dict):
+            continue
         employee_id = employee.get("id")
         if isinstance(employee_id, int):
             employee_ids.add(employee_id)
@@ -416,6 +448,8 @@ def get_employee_company_esco_context(
             continue
 
         for entry in skill_entries:
+            if not isinstance(entry, dict):
+                continue
             skill_id = entry.get("skillId")
             if not isinstance(skill_id, int):
                 continue

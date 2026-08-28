@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+import pytest
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -33,9 +34,11 @@ def print_request_and_response(payload: dict, response) -> None:
 
 def test_workforce_gap_recommendation_prefers_reskilling(monkeypatch):
     payload = load_payload()
+    received_requests = []
 
     def fake_recommendation_strategy(request_model):
         request_data = request_model.model_dump()
+        received_requests.append(request_data)
         assert "objective" not in request_data
         return {
             "objective": {
@@ -110,6 +113,7 @@ def test_workforce_gap_recommendation_prefers_reskilling(monkeypatch):
     assert body["recommendation"]["recommended_employee"]["employee_id"] == "emp-3"
     assert body["recommendation"]["external_hiring_profile"] is None
     assert body["target_role"]["label"] == "ai solutions engineer"
+    assert received_requests == [payload]
 
 
 def test_workforce_gap_recommendation_prefers_external_hiring(monkeypatch):
@@ -201,15 +205,40 @@ def test_workforce_gap_recommendation_prefers_external_hiring(monkeypatch):
     assert body["recommendation"]["external_hiring_profile"]["recommended_candidate"]["profile_id"] == 101
 
 
-def test_workforce_gap_recommendation_rejects_request_objectives():
-    payload = {
-        "organization_id": 7,
-        "objective": {"company_objective": "This must be fetched from Employee Management."},
-    }
+@pytest.mark.parametrize(
+    ("payload", "field"),
+    [
+        (
+            {
+                "organization_id": 7,
+                "objective": {"company_objective": "This must be fetched from Employee Management."},
+            },
+            "objective",
+        ),
+        (
+            {
+                "organization_id": 7,
+                "employees": [{"id": 101, "firstName": "Alex"}],
+            },
+            "employees",
+        ),
+        ({"department_id": 11}, "organization_id"),
+        ({"organization_id": "not-an-id"}, "organization_id"),
+        ({"organization_id": 0}, "organization_id"),
+        ({"organization_id": 7, "department_id": -1}, "department_id"),
+        ({"organization_id": 7, "market_page_size": 0}, "market_page_size"),
+        ({"organization_id": 7, "market_page_size": 1001}, "market_page_size"),
+        ({"organization_id": 7, "top_market_skills": 0}, "top_market_skills"),
+        ({"organization_id": 7, "top_market_skills": 101}, "top_market_skills"),
+        ({"organization_id": 7, "reskill_threshold": -0.1}, "reskill_threshold"),
+        ({"organization_id": 7, "reskill_threshold": 1.1}, "reskill_threshold"),
+    ],
+)
+def test_workforce_gap_recommendation_rejects_invalid_or_legacy_request_data(payload, field):
     client = TestClient(main.app)
 
     response = client.post("/workforce-gap-recommendation", json=payload)
     print_request_and_response(payload, response)
 
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["body", "objective"]
+    assert response.json()["detail"][0]["loc"] == ["body", field]

@@ -200,7 +200,11 @@ docker-compose*.yml
 .gitlab-ci.yml
 .travis.yml
 .circleci/
-jenkins/
+jenkins/*
+!jenkins/tests/
+jenkins/tests/*
+!jenkins/tests/test_*.py
+!jenkins/tests/*.json
 .jenkins/
 
 # =============================================================================
