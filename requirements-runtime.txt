@@ -1,5 +1,12 @@
 # Production API and analysis dependencies
 pandas>=2.2.0,<4.0.0
+numpy>=2.0.0,<3.0.0
+scikit-learn>=1.5.0
+scipy>=1.13.0
+opencv-python-headless>=4.5.0
+matplotlib>=3.4.0
+seaborn>=0.11.0
+plotly>=5.0.0
 openpyxl>=3.0.0
 openai>=1.0.0
 requests>=2.25.0

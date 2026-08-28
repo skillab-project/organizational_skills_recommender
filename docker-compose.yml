@@ -22,10 +22,6 @@ services:
             - SKILLAB_EMPLOYEE_MANAGEMENT_TOKEN=${SKILLAB_EMPLOYEE_MANAGEMENT_TOKEN:-}
             - SKILLAB_EMPLOYEE_MANAGEMENT_USER_ORGANIZATION=${SKILLAB_EMPLOYEE_MANAGEMENT_USER_ORGANIZATION:-}
         working_dir: /organizational_skills_recommender 
-        # Keep container running for interactive use
-        stdin_open: true
-        tty: true
-        command: /bin/bash
         labels:
             io.portainer.accesscontrol.teams: skillab-all
 
