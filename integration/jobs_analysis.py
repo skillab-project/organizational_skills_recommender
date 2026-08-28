@@ -11,13 +11,6 @@ import math
 import sys
 import logging
 from sklearn.preprocessing import MultiLabelBinarizer
-import matplotlib.pyplot as plt
-import seaborn as sns
-import plotly.graph_objects as go
-import plotly.express as px
-
-# Import visualization function from separate module
-from visualizations import visualize_skills_comparison
 
 # Configure logging
 logging.basicConfig(
@@ -32,11 +25,18 @@ logger = logging.getLogger(__name__)
 
 
 def _normalize_esco_values(values) -> set:
+    if values is None:
+        return set()
+    if isinstance(values, (str, int)):
+        values = [values]
+
     normalized = set()
-    for value in values or []:
+    for value in values:
         if value is None:
             continue
-        normalized.add(str(value))
+        normalized_value = str(value).strip()
+        if normalized_value:
+            normalized.add(normalized_value)
     return normalized
 
 

@@ -1,16 +1,12 @@
 from typing import Union
-from pathlib import Path
-import sys
-
-INTEGRATION_DIR = Path(__file__).resolve().parent / "integration"
-if str(INTEGRATION_DIR) not in sys.path:
-    sys.path.insert(0, str(INTEGRATION_DIR))
-
 from fastapi import Body, FastAPI
 
 from external_queries import api_get_jobs
 from analysis import recommend_jobs
-from workforce_recommender import WorkforceRecommendationRequest, recommend_workforce_strategy
+from integration.workforce_recommender import (
+    WorkforceRecommendationRequest,
+    recommend_workforce_strategy,
+)
 
 app = FastAPI()
 

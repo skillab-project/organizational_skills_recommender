@@ -1,0 +1,7 @@
+# Production API and analysis dependencies
+pandas>=2.2.0,<4.0.0
+openpyxl>=3.0.0
+openai>=1.0.0
+requests>=2.25.0
+uvicorn
+fastapi

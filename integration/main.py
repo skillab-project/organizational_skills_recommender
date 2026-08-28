@@ -1,5 +1,5 @@
 import argparse
-from typing import Optional, Union
+from typing import Literal, Optional, Union
 
 from fastapi import Body, FastAPI
 
@@ -163,7 +163,7 @@ def build_analysis_response(result: dict, analysis_results: dict, company_contex
 def get_jobs_recommendations(
     item_id: int,
     options: Union[str, None] = None,
-    analysis_type: str = "skills",
+    analysis_type: Literal["skills", "jobs"] = "skills",
     load_files: bool = True,
     organization_id: Optional[int] = None,
     user_organization: Optional[str] = None,
@@ -192,6 +192,7 @@ def get_jobs_recommendations(
         analysis_results = preprocess_jobs_data(
             result,
             load_files=load_files,
+            create_visualizations=False,
             company_skill_ids=company_context.get("esco_skill_ids", []),
             company_occupation_ids=company_context.get("esco_occupation_ids", []),
         )
@@ -202,13 +203,11 @@ def get_jobs_recommendations(
         analysis_results = preprocess_skills_data(
             result,
             load_files=load_files,
+            create_visualizations=False,
             company_skill_ids=company_context.get("esco_skill_ids", []),
             company_occupation_ids=company_context.get("esco_occupation_ids", []),
         )
         print("Using skills analysis")
-    else:
-        raise ValueError(f"Invalid analysis type: {analysis_type}. Must be 'skills' or 'jobs'.")
-    
     return build_analysis_response(result, analysis_results, company_context=company_context)
 
 
@@ -240,6 +239,7 @@ def get_skill_gap_analysis(
     analysis_results = preprocess_skills_data(
         result,
         load_files=load_files,
+        create_visualizations=False,
         company_skill_ids=company_context.get("esco_skill_ids", []),
         company_occupation_ids=company_context.get("esco_occupation_ids", []),
     )
