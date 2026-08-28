@@ -10,6 +10,7 @@ services:
         build:
             context: .
             dockerfile: Dockerfile
+            target: production
         # image: organizational-skills-recommender:latest
         # container_name: organizational-skills-recommender
         volumes:
@@ -33,6 +34,7 @@ services:
         build:
             context: .
             dockerfile: Dockerfile
+            target: development
         image: organizational-skills-recommender:latest
         container_name: organizational-skills-jupyter
         ports:
