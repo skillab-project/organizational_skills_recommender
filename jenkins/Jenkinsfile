@@ -36,7 +36,7 @@ pipeline {
         stage("Run_Unit_Tests"){
             steps{
                 echo "***** Running Unit Tests *****"
-                sh 'docker image build -t ${APP_NAME}:test .'
+                sh 'docker image build --target test -t ${APP_NAME}:test .'
                 sh '''
                 docker container run \
                     -e "PYTHONPATH=/organizational_skills_recommender" \
@@ -47,6 +47,7 @@ pipeline {
                     python -m pytest -p no:cacheprovider -q \
                         jenkins/tests/test_employee_management_queries.py \
                         jenkins/tests/test_employee_management_transport.py \
+                        jenkins/tests/test_gap_analysis_complex_data.py \
                         jenkins/tests/test_gap_analysis_endpoints.py \
                         jenkins/tests/test_workforce_recommender_endpoint.py \
                         jenkins/tests/test_production_entrypoint.py
@@ -62,6 +63,17 @@ pipeline {
             steps {
                 echo "***** Building Docker Image *****"
                 sh 'DOCKER_TAG=test docker compose build'
+                sh '''
+                IMAGE="${DOCKER_REG}${DOCKER_REPO}${APP_NAME}:test"
+                IMAGE_SIZE=$(docker image inspect "$IMAGE" --format '{{.Size}}')
+                MAX_IMAGE_SIZE=$((66 * 1024 * 1024))
+                echo "Production image size: ${IMAGE_SIZE} bytes (limit: ${MAX_IMAGE_SIZE} bytes)"
+                if [ "$IMAGE_SIZE" -gt "$MAX_IMAGE_SIZE" ]; then
+                    echo "Production image exceeds the 66 MiB Harbor budget"
+                    exit 1
+                fi
+                docker container run --rm "$IMAGE" python -c 'import main; assert main.app'
+                '''
             }
         }
 

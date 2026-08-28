@@ -18,8 +18,14 @@ This guide provides comprehensive instructions for building and running the Orga
 git clone <your-repo-url>
 cd organizational_skills_recommender
 
-# Build the Docker image
+# Build the lightweight production image (default target)
 docker build -t organizational-skills-recommender .
+
+# Build the CI image with pytest and analysis test dependencies
+docker build --target test -t organizational-skills-recommender:test .
+
+# Build the notebook image with Jupyter, OpenCV, and plotting tools
+docker build --target development -t organizational-skills-recommender:development .
 
 # docker build -t your-image-name:tag .
 
@@ -33,8 +39,8 @@ docker-compose build
 # Run the container and see available options
 docker run --rm organizational-skills-recommender
 
-# Interactive shell
-docker run --rm -it organizational-skills-recommender /bin/bash
+# Interactive production shell
+docker run --rm -it organizational-skills-recommender /bin/sh
 ```
 
 ## 📋 Available Services
@@ -48,7 +54,7 @@ Start an interactive shell for development and testing:
 docker run --rm -it \
   -v $(pwd)/Data:/app/Data:ro \
   -v $(pwd)/outputs:/app/outputs:rw \
-  organizational-skills-recommender /bin/bash
+  organizational-skills-recommender /bin/sh
 
 # Using Docker Compose
 docker-compose up -d skills-recommender
@@ -64,11 +70,12 @@ Launch Jupyter Lab for interactive analysis:
 docker-compose up jupyter
 
 # Using Docker directly
+docker build --target development -t organizational-skills-recommender:development .
 docker run --rm -p 8888:8888 \
   -v $(pwd)/Data:/app/Data:ro \
   -v $(pwd)/outputs:/app/outputs:rw \
   -v $(pwd)/organizational_skills_recommender:/app/organizational_skills_recommender:rw \
-  organizational-skills-recommender \
+  organizational-skills-recommender:development \
   jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root --NotebookApp.token=''
 ```
 

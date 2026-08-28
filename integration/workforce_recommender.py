@@ -12,12 +12,20 @@ from openai import OpenAI
 from openpyxl import load_workbook
 from pydantic import BaseModel, ConfigDict, Field
 
-from external_queries import (
-    api_get_jobs,
-    api_get_profiles,
-    get_employee_management_objectives,
-    get_employee_management_profiles,
-)
+try:
+    from .external_queries import (
+        api_get_jobs,
+        api_get_profiles,
+        get_employee_management_objectives,
+        get_employee_management_profiles,
+    )
+except ImportError:
+    from external_queries import (
+        api_get_jobs,
+        api_get_profiles,
+        get_employee_management_objectives,
+        get_employee_management_profiles,
+    )
 
 
 def load_env_file() -> None:

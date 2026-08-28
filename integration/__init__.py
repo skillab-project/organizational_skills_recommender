@@ -1,0 +1,1 @@
+"""Integration API and Employee Management adapters."""

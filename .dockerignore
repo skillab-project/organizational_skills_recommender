@@ -149,10 +149,13 @@ tmp/
 .tmp/
 
 # Large datasets (should be mounted as volumes)
-# Uncomment if you want to exclude large data files
-# Data/**/*.csv
-# Data/**/*.xlsx
-# Data/**/*.zip
+Data/
+
+# Generated reports are not required by the API runtime.
+visualizations_all/
+visualizations_jobs_all/
+visualizations_jobs_selected/
+visualizations_selected/
 
 # Documentation builds
 docs/_build/

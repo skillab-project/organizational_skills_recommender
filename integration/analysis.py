@@ -11,13 +11,8 @@ import math
 import sys
 import logging
 from sklearn.preprocessing import MultiLabelBinarizer
-import matplotlib.pyplot as plt
-import seaborn as sns
-import plotly.graph_objects as go
-import plotly.express as px
 
 # Import visualization function from separate module
-from visualizations import visualize_skills_comparison
 
 # Configure logging
 logging.basicConfig(
@@ -178,6 +173,8 @@ def preprocess_data(source_data, llm_output_file="occupation_sector_llm.csv", sa
         
         # Create visualizations if requested
         if create_visualizations:
+            from visualizations import visualize_skills_comparison
+
             vis_output_dir = os.path.join(output_dir, "visualizations")
             logger.info(f"Creating visualizations in {vis_output_dir}")
             visualize_skills_comparison(
