@@ -121,7 +121,15 @@ pipeline {
             }
 
             steps {
-                withCredentials([[$class: 'UsernamePasswordMultiBinding', credentialsId: "${DOCKER_REG_CREDS}", usernameVariable: 'USERNAME', passwordVariable: 'PASSWORD']]){
+                withCredentials([
+                    [$class: 'UsernamePasswordMultiBinding', credentialsId: "${DOCKER_REG_CREDS}", usernameVariable: 'USERNAME', passwordVariable: 'PASSWORD'],
+                    string(credentialsId: 'SKILLAB_EMPLOYEE_MANAGEMENT_API', variable: 'SKILLAB_EMPLOYEE_MANAGEMENT_API'),
+                    string(credentialsId: 'LLM_API_URL', variable: 'LLM_API_URL'),
+                    string(credentialsId: 'LLM_API_TOKEN', variable: 'LLM_API_TOKEN'),
+                    string(credentialsId: 'SKILLAB_TRACKER_API', variable: 'SKILLAB_TRACKER_API'),
+                    string(credentialsId: 'SKILLAB_TRACKER_USERNAME', variable: 'SKILLAB_TRACKER_USERNAME'),
+                    string(credentialsId: 'SKILLAB_TRACKER_PASSWORD', variable: 'SKILLAB_TRACKER_PASSWORD')
+                ]) {
                     echo "***** Deploy Application *****"
                     sh 'docker login ${DOCKER_REG} -u ${USERNAME} -p ${PASSWORD}'
                     sh 'docker compose pull organizational-skills-recommender'
