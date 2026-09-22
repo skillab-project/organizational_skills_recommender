@@ -27,6 +27,8 @@ services:
             - SKILLAB_TRACKER_USERNAME=${SKILLAB_TRACKER_USERNAME:-}
             - SKILLAB_TRACKER_PASSWORD=${SKILLAB_TRACKER_PASSWORD:-}
         working_dir: /organizational_skills_recommender 
+        ports:
+            - "8012:8012"
         labels:
             io.portainer.accesscontrol.teams: skillab-all
 
