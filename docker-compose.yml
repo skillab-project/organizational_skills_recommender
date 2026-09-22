@@ -31,6 +31,9 @@ services:
             - "8012:8012"
         labels:
             io.portainer.accesscontrol.teams: skillab-all
+        restart: unless-stopped
+        networks:
+          - shared-net
 
     # Jupyter service for interactive analysis
     jupyter:
@@ -58,3 +61,6 @@ services:
             --allow-root
             --NotebookApp.token=''
             --NotebookApp.password=''
+networks:
+  shared-net:
+    external: true
