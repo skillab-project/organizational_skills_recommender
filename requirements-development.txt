@@ -1,6 +1,5 @@
 # Notebook and offline analysis dependencies
 jupyter>=1.0.0
 ipywidgets>=7.6.0
-opencv-python-headless>=4.5.0
 numexpr>=2.10.1
 bottleneck>=1.4.2
