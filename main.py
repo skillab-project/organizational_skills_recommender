@@ -25,7 +25,6 @@ logger = logging.getLogger(__name__)
 app = FastAPI()
 
 WORKFORCE_GAP_REQUEST_EXAMPLE = {
-    "organization_id": 7,
     "department_id": 11,
     "market_page_size": 30,
     "top_market_skills": 8,
@@ -606,18 +605,29 @@ def workforce_gap_recommendation(
                 "value": WORKFORCE_GAP_REQUEST_EXAMPLE,
             }
         },
-    )
+    ),
+    x_user_organization: str = Header(..., alias="X-User-Organization"),
 ):
     """
     Computes the recomendationd for an organization to reskill or hire a new employee.
-    - test parameter: default = None 
+    - Resolves the organization ID from the ``X-User-Organization`` header by
+      calling GET /organizations on employee-management and matching by name.
+    - test parameter: default = None, options: hire or reskill
     """
+    # 1. Resolve organization ID from the organization name in the header.
+    try:
+        organization_id = resolve_organization_id_by_name(
+            organization_name=x_user_organization,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
     if payload.test is not None:
         if payload.test.lower() == "hire":
             return WORKFORCE_GAP_EXTERNAL_HIRE_RESPONSE_EXAMPLE
         else:
             return WORKFORCE_GAP_RESKILL_RESPONSE_EXAMPLE
-    return recommend_workforce_strategy(payload)
+    return recommend_workforce_strategy(payload, organization_id)
 
 
 if __name__ == "__main__":

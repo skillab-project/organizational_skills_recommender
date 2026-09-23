@@ -193,11 +193,10 @@ def test_resolved_objectives_preserve_multiple_api_values(monkeypatch):
         },
     )
     request = workforce_recommender.WorkforceRecommendationRequest(
-        organization_id=7,
         department_id=11,
     )
 
-    objective = workforce_recommender.resolve_employee_management_objectives(request)
+    objective = workforce_recommender.resolve_employee_management_objectives(request, 7)
 
     assert objective.model_dump() == {
         "company_objectives": ["Company expansion", "New market"],

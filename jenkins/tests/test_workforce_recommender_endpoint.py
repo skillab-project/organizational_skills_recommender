@@ -18,7 +18,6 @@ def load_payload() -> dict:
     test_dir = Path(__file__).resolve().parent
     other_inputs = json.loads((test_dir / "workforce_recommender_inputs.json").read_text())
     return {
-        "organization_id": 7,
         "department_id": 11,
         **{key: value for key, value in other_inputs.items() if key != "objective"},
     }
@@ -36,10 +35,17 @@ def test_workforce_gap_recommendation_prefers_reskilling(monkeypatch):
     payload = load_payload()
     received_requests = []
 
-    def fake_recommendation_strategy(request_model):
+    monkeypatch.setattr(
+        main,
+        "resolve_organization_id_by_name",
+        lambda organization_name: 7,
+    )
+
+    def fake_recommendation_strategy(request_model, organization_id):
         request_data = request_model.model_dump()
         received_requests.append(request_data)
         assert "objective" not in request_data
+        assert organization_id == 7
         return {
             "objective": {
                 "company_objectives": ["Company objective from Employee Management"],
@@ -104,7 +110,11 @@ def test_workforce_gap_recommendation_prefers_reskilling(monkeypatch):
     monkeypatch.setattr(main, "recommend_workforce_strategy", fake_recommendation_strategy)
     client = TestClient(main.app)
 
-    response = client.post("/workforce-gap-recommendation", json=payload)
+    response = client.post(
+        "/workforce-gap-recommendation",
+        json=payload,
+        headers={"X-User-Organization": "Test Org"},
+    )
     print_request_and_response(payload, response)
 
     assert response.status_code == 200
@@ -119,9 +129,16 @@ def test_workforce_gap_recommendation_prefers_reskilling(monkeypatch):
 def test_workforce_gap_recommendation_prefers_external_hiring(monkeypatch):
     payload = load_payload()
 
-    def fake_recommendation_strategy(request_model):
+    monkeypatch.setattr(
+        main,
+        "resolve_organization_id_by_name",
+        lambda organization_name: 7,
+    )
+
+    def fake_recommendation_strategy(request_model, organization_id):
         request_data = request_model.model_dump()
         assert "objective" not in request_data
+        assert organization_id == 7
         return {
             "objective": {
                 "company_objectives": ["Company objective from Employee Management"],
@@ -194,7 +211,11 @@ def test_workforce_gap_recommendation_prefers_external_hiring(monkeypatch):
     monkeypatch.setattr(main, "recommend_workforce_strategy", fake_recommendation_strategy)
     client = TestClient(main.app)
 
-    response = client.post("/workforce-gap-recommendation", json=payload)
+    response = client.post(
+        "/workforce-gap-recommendation",
+        json=payload,
+        headers={"X-User-Organization": "Test Org"},
+    )
     print_request_and_response(payload, response)
 
     assert response.status_code == 200
@@ -210,35 +231,65 @@ def test_workforce_gap_recommendation_prefers_external_hiring(monkeypatch):
     [
         (
             {
-                "organization_id": 7,
                 "objective": {"company_objective": "This must be fetched from Employee Management."},
             },
             "objective",
         ),
         (
             {
-                "organization_id": 7,
                 "employees": [{"id": 101, "firstName": "Alex"}],
             },
             "employees",
         ),
-        ({"department_id": 11}, "organization_id"),
-        ({"organization_id": "not-an-id"}, "organization_id"),
-        ({"organization_id": 0}, "organization_id"),
-        ({"organization_id": 7, "department_id": -1}, "department_id"),
-        ({"organization_id": 7, "market_page_size": 0}, "market_page_size"),
-        ({"organization_id": 7, "market_page_size": 1001}, "market_page_size"),
-        ({"organization_id": 7, "top_market_skills": 0}, "top_market_skills"),
-        ({"organization_id": 7, "top_market_skills": 101}, "top_market_skills"),
-        ({"organization_id": 7, "reskill_threshold": -0.1}, "reskill_threshold"),
-        ({"organization_id": 7, "reskill_threshold": 1.1}, "reskill_threshold"),
+        ({"department_id": -1}, "department_id"),
+        ({"market_page_size": 0}, "market_page_size"),
+        ({"market_page_size": 1001}, "market_page_size"),
+        ({"top_market_skills": 0}, "top_market_skills"),
+        ({"top_market_skills": 101}, "top_market_skills"),
+        ({"reskill_threshold": -0.1}, "reskill_threshold"),
+        ({"reskill_threshold": 1.1}, "reskill_threshold"),
     ],
 )
 def test_workforce_gap_recommendation_rejects_invalid_or_legacy_request_data(payload, field):
     client = TestClient(main.app)
 
-    response = client.post("/workforce-gap-recommendation", json=payload)
+    response = client.post(
+        "/workforce-gap-recommendation",
+        json=payload,
+        headers={"X-User-Organization": "Test Org"},
+    )
     print_request_and_response(payload, response)
 
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["body", field]
+
+
+def test_workforce_gap_recommendation_requires_organization_header():
+    client = TestClient(main.app)
+
+    response = client.post(
+        "/workforce-gap-recommendation",
+        json={"department_id": 11},
+    )
+    print_request_and_response({"department_id": 11}, response)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["header", "X-User-Organization"]
+
+
+def test_workforce_gap_recommendation_returns_404_for_unknown_organization(monkeypatch):
+    def raise_unknown(organization_name):
+        raise ValueError(f"No organization found with name '{organization_name}'.")
+
+    monkeypatch.setattr(main, "resolve_organization_id_by_name", raise_unknown)
+    client = TestClient(main.app)
+
+    response = client.post(
+        "/workforce-gap-recommendation",
+        json={"department_id": 11},
+        headers={"X-User-Organization": "Unknown Org"},
+    )
+    print_request_and_response({"department_id": 11}, response)
+
+    assert response.status_code == 404
+    assert "Unknown Org" in response.json()["detail"]

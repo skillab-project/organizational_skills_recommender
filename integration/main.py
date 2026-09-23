@@ -1,15 +1,18 @@
 import argparse
 from typing import Literal, Optional, Union
 
-from fastapi import Body, FastAPI
+from fastapi import Body, FastAPI, Header, HTTPException
 
-from external_queries import api_get_jobs, get_employee_company_esco_context
+from external_queries import (
+    api_get_jobs,
+    get_employee_company_esco_context,
+    resolve_organization_id_by_name,
+)
 from workforce_recommender import WorkforceRecommendationRequest, recommend_workforce_strategy
 
 app = FastAPI()
 
 WORKFORCE_GAP_REQUEST_EXAMPLE = {
-    "organization_id": 7,
     "department_id": 11,
     "market_page_size": 30,
     "top_market_skills": 8,
@@ -274,10 +277,24 @@ def get_workforce_gap_recommendation(
                 "value": WORKFORCE_GAP_REQUEST_EXAMPLE,
             }
         },
-    )
+    ),
+    x_user_organization: str = Header(..., alias="X-User-Organization"),
 ):
-    """Recommend whether to reskill an employee or hire externally for an objective."""
-    return recommend_workforce_strategy(payload)
+    """
+    Recommend whether to reskill an employee or hire externally for an objective.
+
+    - Resolves the organization ID from the ``X-User-Organization`` header by
+      calling GET /organizations on employee-management and matching by name.
+    """
+    # 1. Resolve organization ID from the organization name in the header.
+    try:
+        organization_id = resolve_organization_id_by_name(
+            organization_name=x_user_organization,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    return recommend_workforce_strategy(payload, organization_id)
 
 
 if __name__ == "__main__":

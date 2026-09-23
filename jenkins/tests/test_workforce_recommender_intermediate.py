@@ -124,7 +124,7 @@ class TestEmployeeRankingQuality:
     def full_result(self):
         payload_data = load_test_payload()
         request = WorkforceRecommendationRequest(**payload_data)
-        result = recommend_workforce_strategy(request)
+        result = recommend_workforce_strategy(request, 7)
         return result
 
     def test_top_candidate_is_ai_relevant(self, full_result):
@@ -188,7 +188,7 @@ class TestGapSkillsCorrectness:
     def full_result(self):
         payload_data = load_test_payload()
         request = WorkforceRecommendationRequest(**payload_data)
-        result = recommend_workforce_strategy(request)
+        result = recommend_workforce_strategy(request, 7)
         return result
 
     def test_gap_skills_not_covered_by_any_employee(self, full_result):
@@ -236,7 +236,7 @@ class TestRevelioProfilesQuality:
     def full_result(self):
         payload_data = load_test_payload()
         request = WorkforceRecommendationRequest(**payload_data)
-        result = recommend_workforce_strategy(request)
+        result = recommend_workforce_strategy(request, 7)
         return result
 
     def test_revelio_candidates_returned(self, full_result):

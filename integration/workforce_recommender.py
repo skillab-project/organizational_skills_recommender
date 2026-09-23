@@ -77,7 +77,6 @@ class ObjectiveIn(BaseModel):
 class WorkforceRecommendationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    organization_id: int = Field(gt=0)
     department_id: Optional[int] = Field(default=None, gt=0)
     market_page_size: int = Field(default=100, ge=1, le=1000)
     top_market_skills: int = Field(default=12, ge=1, le=100)
@@ -411,10 +410,11 @@ def build_objective_context(objective: ObjectiveIn) -> str:
 
 def resolve_employee_management_objectives(
     payload: WorkforceRecommendationRequest,
+    organization_id: int,
 ) -> ObjectiveIn:
     """Resolve objectives from Employee Management for the requested scope."""
     stored = get_employee_management_objectives(
-        organization_id=payload.organization_id,
+        organization_id=organization_id,
         department_id=payload.department_id,
     )
     company_objectives = dedupe_preserve_order(stored["company_objectives"])
@@ -536,10 +536,13 @@ def calculate_role_similarity(current_role: str, target_role: str) -> float:
     return round(overlap / union, 3) if union else 0.0
 
 
-def recommend_workforce_strategy(payload: WorkforceRecommendationRequest) -> Dict[str, Any]:
-    objective = resolve_employee_management_objectives(payload)
+def recommend_workforce_strategy(
+    payload: WorkforceRecommendationRequest,
+    organization_id: int,
+) -> Dict[str, Any]:
+    objective = resolve_employee_management_objectives(payload, organization_id)
     employees = get_employee_management_profiles(
-        organization_id=payload.organization_id,
+        organization_id=organization_id,
         department_id=payload.department_id,
     )
     extractor = SkillExtractor()
