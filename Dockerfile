@@ -40,4 +40,4 @@ COPY organizational_skills_recommender/ ./organizational_skills_recommender/
 
 EXPOSE 8012
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8012"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8012", "--root-path", "/organizational-skills-recommender"]

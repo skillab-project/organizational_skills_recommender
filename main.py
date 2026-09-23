@@ -8,7 +8,11 @@ from integration.workforce_recommender import (
     recommend_workforce_strategy,
 )
 
-app = FastAPI()
+app = FastAPI(
+    title="Organizational Skills Recommender",
+    description="Interactive documentation generated automatically.",
+    version="1.0.0"
+)
 
 WORKFORCE_GAP_REQUEST_EXAMPLE = {
     "organization_id": 7,
@@ -122,27 +126,27 @@ WORKFORCE_GAP_EXTERNAL_HIRE_RESPONSE_EXAMPLE = {
 }
 
 
-@app.get("/get_recommendations/{item_id}")
-def get_recommendations(item_id: int, options: Union[str, None] = None):
-    #Here runs your code
+# @app.get("/get_recommendations/{item_id}")
+# def get_recommendations(item_id: int, options: Union[str, None] = None):
+#     #Here runs your code
 
 
-    result = api_get_jobs(
-            page=1,
-            page_size=100,
-            keywords=["python", "java"],
-            keywords_logic="and",
-            skill_ids_logic="or",
-            occupation_ids_logic="or",
-        )
+#     result = api_get_jobs(
+#             page=1,
+#             page_size=100,
+#             keywords=["python", "java"],
+#             keywords_logic="and",
+#             skill_ids_logic="or",
+#             occupation_ids_logic="or",
+#         )
 
-    df = recommend_jobs(result)
-    # with open("result.json", "w") as f:
-    #     import json
+#     df = recommend_jobs(result)
+#     # with open("result.json", "w") as f:
+#     #     import json
 
-    #     json.dump(result, f, indent=4)      
+#     #     json.dump(result, f, indent=4)      
 
-    return {"count" : result['count']}
+#     return {"count" : result['count']}
 
 
 @app.post(
