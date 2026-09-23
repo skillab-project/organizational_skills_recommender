@@ -632,8 +632,8 @@ def api_get_jobs(
         headers = {"Authorization": f"Bearer {token}"}
         
         logger.info(f"Making POST request to {API}/jobs")
-        logger.debug(f"Query params: {params}")
-        logger.debug(f"Form data fields: {len(form)} items")
+        logger.info(f"Query params: {params}")
+        logger.info(f"Form data fields: {len(form)} items")
         
         resp = requests.post(f"{API}/jobs", params=params, headers=headers, data=form)
         

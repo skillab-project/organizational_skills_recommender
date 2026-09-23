@@ -82,6 +82,7 @@ class WorkforceRecommendationRequest(BaseModel):
     market_page_size: int = Field(default=100, ge=1, le=1000)
     top_market_skills: int = Field(default=12, ge=1, le=100)
     reskill_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
+    test: str = Field( default=None, description="Type of recommendation: 'reskill' or 'hire'")
 
 
 def normalize_llm_base_url(api_url: str) -> str:
