@@ -192,7 +192,6 @@ def get_jobs_recommendations(
         analysis_results = preprocess_jobs_data(
             result,
             load_files=load_files,
-            create_visualizations=False,
             company_skill_ids=company_context.get("esco_skill_ids", []),
             company_occupation_ids=company_context.get("esco_occupation_ids", []),
         )
@@ -203,7 +202,6 @@ def get_jobs_recommendations(
         analysis_results = preprocess_skills_data(
             result,
             load_files=load_files,
-            create_visualizations=False,
             company_skill_ids=company_context.get("esco_skill_ids", []),
             company_occupation_ids=company_context.get("esco_occupation_ids", []),
         )
@@ -239,7 +237,6 @@ def get_skill_gap_analysis(
     analysis_results = preprocess_skills_data(
         result,
         load_files=load_files,
-        create_visualizations=False,
         company_skill_ids=company_context.get("esco_skill_ids", []),
         company_occupation_ids=company_context.get("esco_occupation_ids", []),
     )

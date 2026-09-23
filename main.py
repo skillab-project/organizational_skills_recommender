@@ -1,18 +1,24 @@
 from typing import Union
-from fastapi import Body, FastAPI
+from pathlib import Path
+import sys
 
-from external_queries import api_get_jobs
+INTEGRATION_DIR = Path(__file__).resolve().parent / "integration"
+if str(INTEGRATION_DIR) not in sys.path:
+    sys.path.insert(0, str(INTEGRATION_DIR))
+
+import pandas as pd
+from fastapi import Body, FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from external_queries import (
+    api_get_jobs,
+    get_employee_company_esco_context,
+    resolve_organization_id_by_name,
+)
 from analysis import recommend_jobs
-from integration.workforce_recommender import (
-    WorkforceRecommendationRequest,
-    recommend_workforce_strategy,
-)
+from workforce_recommender import WorkforceRecommendationRequest, recommend_workforce_strategy
 
-app = FastAPI(
-    title="Organizational Skills Recommender",
-    description="Interactive documentation generated automatically.",
-    version="1.0.0"
-)
+app = FastAPI()
 
 WORKFORCE_GAP_REQUEST_EXAMPLE = {
     "organization_id": 7,
@@ -126,64 +132,133 @@ WORKFORCE_GAP_EXTERNAL_HIRE_RESPONSE_EXAMPLE = {
 }
 
 
-# @app.get("/get_recommendations/{item_id}")
-# def get_recommendations(item_id: int, options: Union[str, None] = None):
-#     #Here runs your code
+@app.get("/get_recommendations/{item_id}")
+def get_recommendations(item_id: int, options: Union[str, None] = None):
+    #Here runs your code
 
 
-#     result = api_get_jobs(
-#             page=1,
-#             page_size=100,
-#             keywords=["python", "java"],
-#             keywords_logic="and",
-#             skill_ids_logic="or",
-#             occupation_ids_logic="or",
-#         )
+    result = api_get_jobs(
+            page=1,
+            page_size=100,
+            keywords=["python", "java"],
+            keywords_logic="and",
+            skill_ids_logic="or",
+            occupation_ids_logic="or",
+        )
 
-#     df = recommend_jobs(result)
-#     # with open("result.json", "w") as f:
-#     #     import json
+    df = recommend_jobs(result)
+    # with open("result.json", "w") as f:
+    #     import json
 
-#     #     json.dump(result, f, indent=4)      
+    #     json.dump(result, f, indent=4)      
 
-#     return {"count" : result['count']}
+    return {"count" : result['count']}
 
 
-@app.post(
-    "/gap-analysis",
-    responses={
-        200: {
-            "description": "Successful workforce gap analysis response",
-            "content": {
-                "application/json": {
-                    "examples": {
-                        "reskill": {
-                            "summary": "Reskilling recommendation",
-                            "value": WORKFORCE_GAP_RESKILL_RESPONSE_EXAMPLE,
-                        },
-                        "external_hire": {
-                            "summary": "External hiring recommendation",
-                            "value": WORKFORCE_GAP_EXTERNAL_HIRE_RESPONSE_EXAMPLE,
-                        },
-                    },
-                }
-            },
-        }
-    },
-)
+class GapAnalysisRequest(BaseModel):
+    """Request body for the gap-analysis endpoint."""
+
+    department_id: int = Field(..., description="Department ID for scoping the analysis")
+    analysis_type: str = Field(..., description="Type of analysis: 'skill' or 'job'")
+    page_size: int = Field(default=100, ge=1, le=500, description="Number of job postings to retrieve")
+
+
+def _normalize_comparison_payload(comparison: dict, analysis_type: str) -> dict:
+    """Normalize comparison DataFrames to the legacy JSON structure.
+
+    For skills:  common / only_in_ad / only_in_sector
+    For jobs:    common / only_in_company / only_in_competition
+    """
+    if analysis_type == "skill":
+        expected_sections = ["common", "only_in_ad", "only_in_sector"]
+    else:
+        expected_sections = ["common", "only_in_company", "only_in_competition"]
+
+    normalized = {}
+    for section in expected_sections:
+        section_df = comparison.get(section)
+        if not isinstance(section_df, pd.DataFrame) or section_df.empty:
+            normalized[section] = {}
+        else:
+            normalized[section] = section_df.to_dict()
+    return normalized
+
+
+@app.post("/gap-analysis")
 def gap_analysis(
-    payload: WorkforceRecommendationRequest = Body(
-        ...,
-        examples={
-            "tested_input": {
-                "summary": "Input aligned with jenkins tested payload",
-                "value": WORKFORCE_GAP_REQUEST_EXAMPLE,
-            }
-        },
-    )
+    request: GapAnalysisRequest,
+    x_user_organization: str = Header(..., alias="X-User-Organization"),
 ):
-    """Run workforce gap analysis and recommend reskilling or external hiring."""
-    return recommend_workforce_strategy(payload)
+    """
+    Compute the skills/jobs gap between the user's organization and the competition.
+
+    - Resolves the organization ID from the ``X-User-Organization`` header by
+      calling GET /organizations on employee-management and matching by name.
+    - Gathers the company's ESCO skills and occupations from employee-management.
+    - Treats all other companies as the competition.
+    - Returns the legacy response format::
+
+        {
+          "count": <int>,
+          "analysis_results": {
+            "common":         { "skill": {...}, "my_ad_prob": {...}, "sector_prob": {...}, "difference": {...} },
+            "only_in_ad":     { "skill": {...}, "my_ad_prob": {...} },
+            "only_in_sector": { "skill": {...}, "sector_prob": {...} }
+          }
+        }
+    """
+    from skills_analysis import preprocess_data as preprocess_skills_data
+    from jobs_analysis import preprocess_data as preprocess_jobs_data
+
+    # 1. Resolve organization ID from the organization name in the header.
+    try:
+        organization_id = resolve_organization_id_by_name(
+            organization_name=x_user_organization,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    # 2. Fetch the company's ESCO context (skills + occupations) from employee-management.
+    company_context = get_employee_company_esco_context(
+        organization_id=organization_id,
+    )
+
+    # 3. Fetch the source jobs payload from the tracker API.
+    result = api_get_jobs(
+        page=1,
+        page_size=request.page_size,
+        keywords_logic="and",
+        skill_ids_logic="or",
+        occupation_ids_logic="or",
+    )
+
+    # 4. Run the appropriate analysis, splitting company vs competition by ESCO signals.
+    common_kwargs = dict(
+        load_files=False,
+        create_visualizations=False,
+        company_skill_ids=company_context.get("esco_skill_ids", []),
+        company_occupation_ids=company_context.get("esco_occupation_ids", []),
+    )
+    if request.analysis_type == "job":
+        analysis_results = preprocess_jobs_data(result, **common_kwargs)
+    elif request.analysis_type == "skill":
+        analysis_results = preprocess_skills_data(result, **common_kwargs)
+    else:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid analysis_type: '{request.analysis_type}'. Must be 'skill' or 'job'.",
+        )
+
+    # 5. Normalize to the legacy response format.
+    comparison = analysis_results.get("comparison", {})
+    normalized_comparison = _normalize_comparison_payload(
+        comparison, request.analysis_type
+    )
+
+    return {
+        "count": result.get("count", 0),
+        "analysis_results": normalized_comparison,
+    }
 
 
 @app.post(

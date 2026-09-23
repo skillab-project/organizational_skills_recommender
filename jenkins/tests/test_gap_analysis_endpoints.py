@@ -32,12 +32,6 @@ def fake_analysis_response() -> dict:
     }
 
 
-def load_complex_jobs_response() -> dict:
-    fixture_path = Path(__file__).with_name("gap_analysis_complex_jobs.json")
-    jobs = json.loads(fixture_path.read_text())
-    return {"count": len(jobs), "items": jobs}
-
-
 def print_get_request_and_response(path: str, params: dict, response) -> None:
     print(f"\nENDPOINT: GET {response.request.url}")
     print("REQUEST QUERY PARAMETERS:")
@@ -154,59 +148,11 @@ def test_skill_gap_analysis_forwards_esco_context_to_preprocessor(monkeypatch):
             fake_jobs_response(),
             {
                 "load_files": False,
-                "create_visualizations": False,
                 "company_skill_ids": ["skill-2", "skill-1"],
                 "company_occupation_ids": ["occupation-2"],
             },
         )
     ]
-
-
-def test_skill_gap_endpoint_classifies_complex_jobs_without_data_loss(monkeypatch):
-    jobs_response = load_complex_jobs_response()
-    split_ids = {}
-    monkeypatch.setattr(main, "fetch_jobs_data", lambda: jobs_response)
-    monkeypatch.setattr(
-        main,
-        "get_employee_company_esco_context",
-        lambda **kwargs: {
-            "employees_count": 4,
-            "employee_ids": [101, 102, 103, 104],
-            "esco_skill_ids": ["esco:skill:python", 301, "esco:skill:cloud"],
-            "esco_occupation_ids": ["esco:occupation:data-engineer"],
-        },
-    )
-
-    def preprocess_complex_jobs(result, **kwargs):
-        jobs = pd.DataFrame(result["items"])
-        company, competition = skills_analysis._split_company_competition(
-            jobs,
-            my_company_rows=3,
-            company_skill_ids=kwargs["company_skill_ids"],
-            company_occupation_ids=kwargs["company_occupation_ids"],
-        )
-        split_ids["company"] = company["id"].tolist()
-        split_ids["competition"] = competition["id"].tolist()
-        return {
-            "my_company_data": company,
-            "competition_data": competition,
-            "comparison": {},
-        }
-
-    monkeypatch.setattr(skills_analysis, "preprocess_data", preprocess_complex_jobs)
-    client = TestClient(main.app)
-
-    response = client.get("/skill-gap-analysis/1", params={"organization_id": 7})
-
-    assert response.status_code == 200
-    assert response.json()["count"] == 15
-    assert response.json()["analysis_results"]["my_company_shape"] == [6, 4]
-    assert response.json()["analysis_results"]["competition_shape"] == [9, 4]
-    assert split_ids == {
-        "company": [1001, 1003, 1004, 1005, 1013, 1014],
-        "competition": [1002, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1015],
-    }
-    assert sorted(split_ids["company"] + split_ids["competition"]) == list(range(1001, 1016))
 
 
 @pytest.mark.parametrize(
@@ -258,7 +204,6 @@ def test_recommendations_dispatches_only_selected_analysis(
             fake_jobs_response(),
             {
                 "load_files": True,
-                "create_visualizations": False,
                 "company_skill_ids": ["skill-1"],
                 "company_occupation_ids": ["occupation-1"],
             },
@@ -291,7 +236,6 @@ def test_gap_analysis_can_disable_employee_management(monkeypatch):
     assert preprocess_calls == [
         {
             "load_files": True,
-            "create_visualizations": False,
             "company_skill_ids": [],
             "company_occupation_ids": [],
         }

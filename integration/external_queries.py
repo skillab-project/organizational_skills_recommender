@@ -180,6 +180,56 @@ def api_get_organization(
     return result if isinstance(result, dict) else {}
 
 
+def api_get_organizations(
+    *,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> List[dict]:
+    """List all organizations from the employee-management API."""
+    result = _employee_mgmt_get(
+        "/organizations",
+        token=token,
+        user_organization=user_organization,
+    )
+    if isinstance(result, list):
+        return result
+    if isinstance(result, dict) and isinstance(result.get("content"), list):
+        return result["content"]
+    return []
+
+
+def resolve_organization_id_by_name(
+    organization_name: str,
+    *,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> int:
+    """Resolve an organization ID by its name via GET /organizations.
+
+    Args:
+        organization_name: The organization name to search for (exact match).
+
+    Returns:
+        The integer organization ID.
+
+    Raises:
+        ValueError: If no organization matches the given name.
+    """
+    organizations = api_get_organizations(
+        token=token,
+        user_organization=user_organization,
+    )
+    for org in organizations:
+        if isinstance(org, dict) and org.get("name") == organization_name:
+            org_id = org.get("id")
+            if isinstance(org_id, int):
+                return org_id
+    raise ValueError(
+        f"No organization found with name '{organization_name}' "
+        f"in employee-management (searched {len(organizations)} organizations)."
+    )
+
+
 def api_get_organization_departments(
     organization_id: int,
     *,
