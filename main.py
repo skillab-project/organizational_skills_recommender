@@ -348,7 +348,7 @@ GAP_ANALYSIS_JOB_RESPONSE_EXAMPLE = {
 class GapAnalysisRequest(BaseModel):
     """Request body for the gap-analysis endpoint."""
 
-    department_id: int | None = Field(..., description="Department ID for scoping the analysis")
+    department_id: int | None = Field(default=None, description="Department ID for scoping the analysis")
     analysis_type: str = Field(..., description="Type of analysis: 'skill' or 'job'")
     test: bool = Field(default=False, description="Type of analysis: 'skill' or 'job'")
     page_size: int = Field(default=100, ge=1, le=500, description="Number of job postings to retrieve")
