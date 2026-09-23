@@ -474,6 +474,7 @@ def gap_analysis(
     # 2. Fetch the company's ESCO context (skills + occupations) from employee-management.
     company_context = get_employee_company_esco_context(
         organization_id=organization_id,
+        user_organization=x_user_organization,
     )
 
     # 3. Fetch the source jobs payload from the tracker API.

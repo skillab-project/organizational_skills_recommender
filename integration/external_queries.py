@@ -113,6 +113,7 @@ def _employee_mgmt_get(
     token: Optional[str] = None,
     user_organization: Optional[str] = None,
 ) -> Union[Dict, List]:
+    logger.info(f"user_organization {user_organization}")
     headers = _employee_mgmt_headers(token=token, user_organization=user_organization)
     errors: List[str] = []
 
