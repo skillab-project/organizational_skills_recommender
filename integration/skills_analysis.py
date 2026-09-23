@@ -116,12 +116,12 @@ def preprocess_data(
         logger.info(f"Output directory: {output_dir}")
         temp_skills_data = os.path.join(output_dir, "raw_skills_data.csv")
 
-        # Load skills mapping
-        skill_labels_dict = create_skills_level_dict()
-        logger.debug(f"Loaded {len(skill_labels_dict)} skill labels")
-        # Show first 5 skill labels as a sample
-        sample_skills = dict(list(skill_labels_dict.items())[:5])
-        logger.info(f"Sample skill labels: {sample_skills}")
+        # # Load skills mapping
+        # skill_labels_dict = create_skills_level_dict()
+        # logger.debug(f"Loaded {len(skill_labels_dict)} skill labels")
+        # # Show first 5 skill labels as a sample
+        # sample_skills = dict(list(skill_labels_dict.items())[:5])
+        # logger.info(f"Sample skill labels: {sample_skills}")
 
         # Process source data
         record_count = source_data.get("count", 0)
@@ -553,12 +553,12 @@ def recommend_jobs(source_data, llm_output_file="occupation_sector_llm.csv", sav
         logger.info(f"Output directory: {output_dir}")
         temp_raw_data = os.path.join(output_dir, "raw_data.csv")
 
-        # Load skills mapping
-        skill_labels_dict = create_skills_level_dict()
-        logger.debug(f"Loaded {len(skill_labels_dict)} skill labels")
-        # Show first 5 skill labels as a sample
-        sample_skills = dict(list(skill_labels_dict.items())[:5])
-        logger.info(f"Sample skill labels: {sample_skills}")
+        # # Load skills mapping
+        # skill_labels_dict = create_skills_level_dict()
+        # logger.debug(f"Loaded {len(skill_labels_dict)} skill labels")
+        # # Show first 5 skill labels as a sample
+        # sample_skills = dict(list(skill_labels_dict.items())[:5])
+        # logger.info(f"Sample skill labels: {sample_skills}")
 
         # Process source data
         record_count = source_data.get("count", 0)
