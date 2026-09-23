@@ -346,6 +346,7 @@ class GapAnalysisRequest(BaseModel):
 
     department_id: int = Field(..., description="Department ID for scoping the analysis")
     analysis_type: str = Field(..., description="Type of analysis: 'skill' or 'job'")
+    test: bool = Field(default=False, description="Type of analysis: 'skill' or 'job'")
     page_size: int = Field(default=100, ge=1, le=500, description="Number of job postings to retrieve")
 
 
@@ -487,8 +488,12 @@ def gap_analysis(
     )
     if request.analysis_type == "job":
         analysis_results = preprocess_jobs_data(result, **common_kwargs)
+        if request.test:
+            return GAP_ANALYSIS_JOB_RESPONSE_EXAMPLE
     elif request.analysis_type == "skill":
         analysis_results = preprocess_skills_data(result, **common_kwargs)
+        if request.test:
+                    return GAP_ANALYSIS_SKILL_RESPONSE_EXAMPLE
     else:
         raise HTTPException(
             status_code=422,
