@@ -348,7 +348,7 @@ GAP_ANALYSIS_JOB_RESPONSE_EXAMPLE = {
 class GapAnalysisRequest(BaseModel):
     """Request body for the gap-analysis endpoint."""
 
-    department_id: int = Field(default=None, description="Department ID for scoping the analysis")
+    department_id: int | None = Field(..., description="Department ID for scoping the analysis")
     analysis_type: str = Field(..., description="Type of analysis: 'skill' or 'job'")
     test: bool = Field(default=False, description="Type of analysis: 'skill' or 'job'")
     page_size: int = Field(default=100, ge=1, le=500, description="Number of job postings to retrieve")
@@ -481,6 +481,8 @@ def gap_analysis(
         user_organization=x_user_organization,
     )
 
+    keywords = []
+
     if request.analysis_type == "skill":
         if "department_id" in request:
             keywords = get_skill_keywords(
@@ -495,6 +497,35 @@ def gap_analysis(
             organization_id=organization_id,
             user_organization=x_user_organization,
         )
+
+    if not keywords:
+        keywords = [
+            "Project Management",
+            "Data Analysis",
+            "Communication",
+            "Problem Solving",
+            "Teamwork",
+            "Leadership",
+            "Strategic Planning",
+            "Time Management",
+            "Customer Service",
+            "Critical Thinking",
+            "Software Integration",
+            "Process Optimization",
+            "Quality Assurance",
+            "Budgeting",
+            "Risk Management",
+            "Vendor Management",
+            "Active Listening",
+            "Agile Development",
+            "Conflict Resolution",
+            "Public Speaking",
+            "Research & Analysis",
+            "Change Management",
+            "Technical Writing",
+            "Troubleshooting",
+            "Data Visualization",
+        ]
 
     logger.info(f"keywords: {keywords}")
 
