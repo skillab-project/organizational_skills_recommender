@@ -119,6 +119,8 @@ def _employee_mgmt_get(
     for base_url in _build_employee_mgmt_base_urls():
         url = f"{base_url}{path}"
         logger.info(f"Calling employee management API: GET {url}")
+        logger.info(f"Params {params}")
+        logger.info(f"Headers {headers}")
         resp = requests.get(
             url,
             params=params,
