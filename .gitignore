@@ -57,6 +57,10 @@ venv.bak/
 *.sqlite
 *.db
 *.xlsx
+# ESCO mapping workbooks are required at runtime (loaded by the analysis modules),
+# so they must be committed even though other xlsx data files stay ignored.
+!integration/*.xlsx
+!integration/esco_mapping/*.xlsx
 
 # OS specific
 .DS_Store
