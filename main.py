@@ -14,6 +14,8 @@ from external_queries import (
     api_get_jobs,
     get_employee_company_esco_context,
     resolve_organization_id_by_name,
+    get_jobs_keywords,
+    get_skill_keywords,
 )
 from analysis import recommend_jobs
 from workforce_recommender import WorkforceRecommendationRequest, recommend_workforce_strategy
@@ -477,14 +479,37 @@ def gap_analysis(
         user_organization=x_user_organization,
     )
 
+    if request.analysis_type == "skill":
+        if "department_id" in request:
+            keywords = get_skill_keywords(
+                organization_id=organization_id,
+            )
+        else:
+            keywords = get_skill_keywords(
+                department_id=request.department_id,
+            )
+    elif request.analysis_type == "skill":
+        keywords = get_jobs_keywords(
+            organization_id=organization_id,
+            user_organization=x_user_organization,
+        )
+
     # 3. Fetch the source jobs payload from the tracker API.
     result = api_get_jobs(
-        page=1,
-        page_size=request.page_size,
-        keywords_logic="and",
-        skill_ids_logic="or",
-        occupation_ids_logic="or",
-    )
+            page=1,
+            page_size=request.page_size,
+            keywords=keywords,
+            keywords_logic="or",
+        )
+    
+    # result = api_get_jobs(
+    #     page=1,
+    #     page_size=request.page_size,
+    #     keywords=keywords,
+    #     keywords_logic="and",
+    #     skill_ids_logic="or",
+    #     occupation_ids_logic="or",
+    # )
 
     # 4. Run the appropriate analysis, splitting company vs competition by ESCO signals.
     common_kwargs = dict(

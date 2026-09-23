@@ -444,6 +444,83 @@ def api_get_employee_mgmt_occupation(
     return result if isinstance(result, dict) else {}
 
 
+def get_skill_keywords(
+    *,
+    organization_id: Optional[int] = None,
+    department_id: Optional[int] = None,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> List[str]:
+    """Get skill keywords (names) for an organization or department.
+
+    Calls:
+        - GET /skills/department/{departmentId} when department_id is provided
+        - GET /skills/organization/{organizationId} otherwise
+
+    Returns:
+        A list of all skill names retrieved from the response.
+    """
+    if department_id is not None:
+        path = f"/skills/department/{department_id}"
+    elif organization_id is not None:
+        path = f"/skills/organization/{organization_id}"
+    else:
+        raise ValueError("Either organization_id or department_id must be provided.")
+
+    result = _employee_mgmt_get(
+        path,
+        token=token,
+        user_organization=user_organization,
+    )
+
+    if not isinstance(result, list):
+        return []
+
+    keywords: List[str] = []
+    for skill in result:
+        if not isinstance(skill, dict):
+            continue
+        name = skill.get("name")
+        if name:
+            keywords.append(str(name))
+    return keywords
+
+
+def get_jobs_keywords(
+    *,
+    organization_id: int,
+    token: Optional[str] = None,
+    user_organization: Optional[str] = None,
+) -> List[str]:
+    """Get job keywords (occupation titles) for an organization.
+
+    Calls:
+        - GET /occupations/organization/{organizationId}
+
+    Returns:
+        A list of all occupation titles retrieved from the response.
+    """
+    path = f"/occupations/organization/{organization_id}"
+
+    result = _employee_mgmt_get(
+        path,
+        token=token,
+        user_organization=user_organization,
+    )
+
+    if not isinstance(result, list):
+        return []
+
+    keywords: List[str] = []
+    for occupation in result:
+        if not isinstance(occupation, dict):
+            continue
+        title = occupation.get("title")
+        if title:
+            keywords.append(str(title))
+    return keywords
+
+
 def get_employee_company_esco_context(
     *,
     organization_id: Optional[int] = None,
