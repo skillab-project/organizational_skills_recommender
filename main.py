@@ -484,7 +484,7 @@ def gap_analysis(
     keywords = []
 
     if request.analysis_type == "skill":
-        if "department_id" in request:
+        if "department_id" is not None:
             keywords = get_skill_keywords(
                 organization_id=organization_id,
             )
