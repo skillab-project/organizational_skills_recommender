@@ -1,6 +1,7 @@
 from typing import Union
 from pathlib import Path
 import sys
+import logging
 
 INTEGRATION_DIR = Path(__file__).resolve().parent / "integration"
 if str(INTEGRATION_DIR) not in sys.path:
@@ -19,6 +20,7 @@ from external_queries import (
 )
 from analysis import recommend_jobs
 from workforce_recommender import WorkforceRecommendationRequest, recommend_workforce_strategy
+logger = logging.getLogger(__name__)
 
 app = FastAPI()
 
@@ -493,6 +495,8 @@ def gap_analysis(
             organization_id=organization_id,
             user_organization=x_user_organization,
         )
+
+    logger.info(f"Network error during authentication: {e}")
 
     # 3. Fetch the source jobs payload from the tracker API.
     result = api_get_jobs(
