@@ -548,7 +548,15 @@ def workforce_gap_recommendation(
         },
     )
 ):
-    """Backward-compatible alias for the workforce gap analysis endpoint."""
+    """
+    Computes the recomendationd for an organization to reskill or hire a new employee.
+    - test parameter: default = None 
+    """
+    if payload.test is not None:
+        if payload.test.lower() == "hire":
+            return WORKFORCE_GAP_EXTERNAL_HIRE_RESPONSE_EXAMPLE
+        else:
+            return WORKFORCE_GAP_RESKILL_RESPONSE_EXAMPLE
     return recommend_workforce_strategy(payload)
 
 
