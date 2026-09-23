@@ -113,7 +113,7 @@ def test_workforce_gap_recommendation_prefers_reskilling(monkeypatch):
     assert body["recommendation"]["recommended_employee"]["employee_id"] == "emp-3"
     assert body["recommendation"]["external_hiring_profile"] is None
     assert body["target_role"]["label"] == "ai solutions engineer"
-    assert received_requests == [payload]
+    assert received_requests == [{**payload, "test": None}]
 
 
 def test_workforce_gap_recommendation_prefers_external_hiring(monkeypatch):
