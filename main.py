@@ -465,6 +465,12 @@ def gap_analysis(
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
+    if request.test:
+        if request.analysis_type == "job":
+            return GAP_ANALYSIS_JOB_RESPONSE_EXAMPLE
+        elif request.analysis_type == "skill":
+            return GAP_ANALYSIS_SKILL_RESPONSE_EXAMPLE
+
     # 2. Fetch the company's ESCO context (skills + occupations) from employee-management.
     company_context = get_employee_company_esco_context(
         organization_id=organization_id,
@@ -488,12 +494,8 @@ def gap_analysis(
     )
     if request.analysis_type == "job":
         analysis_results = preprocess_jobs_data(result, **common_kwargs)
-        if request.test:
-            return GAP_ANALYSIS_JOB_RESPONSE_EXAMPLE
     elif request.analysis_type == "skill":
         analysis_results = preprocess_skills_data(result, **common_kwargs)
-        if request.test:
-                    return GAP_ANALYSIS_SKILL_RESPONSE_EXAMPLE
     else:
         raise HTTPException(
             status_code=422,
