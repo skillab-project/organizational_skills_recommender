@@ -496,7 +496,7 @@ def gap_analysis(
             user_organization=x_user_organization,
         )
 
-    logger.info(f"Network error during authentication: {e}")
+    logger.info(f"keywords: {keywords}")
 
     # 3. Fetch the source jobs payload from the tracker API.
     result = api_get_jobs(
