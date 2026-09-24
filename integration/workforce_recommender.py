@@ -82,8 +82,8 @@ class WorkforceRecommendationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     department_id: Optional[int] = Field(default=None, gt=0)
-    market_page_size: int = Field(default=100, ge=1, le=5000)
-    top_market_skills: int = Field(default=12, ge=1, le=100)
+    market_page_size: int = Field(default=2500, ge=1)
+    top_market_skills: int = Field(default=12, ge=1, le=500)
     reskill_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
     test: str = Field( default=None, description="Type of recommendation: 'reskill' or 'hire'")
 
@@ -491,7 +491,7 @@ def summarize_market_role(keywords: List[str], request: WorkforceRecommendationR
     # (or the API runs out of results). This ensures `jobs_analyzed` reflects
     # the requested `market_page_size` rather than a single page's worth.
     target_count = request.market_page_size
-    page_size = 100
+    page_size = 2500
     matching_items: List[dict] = []
     total_count = 0
     page = 1
