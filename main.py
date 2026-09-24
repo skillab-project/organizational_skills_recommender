@@ -350,7 +350,7 @@ class GapAnalysisRequest(BaseModel):
     department_id: int | None = Field(default=None, description="Department ID for scoping the analysis")
     analysis_type: str = Field(..., description="Type of analysis: 'skill' or 'job'")
     test: bool = Field(default=False, description="Type of analysis: 'skill' or 'job'")
-    page_size: int = Field(default=100, ge=1, description="Number of job postings to retrieve")
+    page_size: int = Field(default=25000, ge=1, description="Number of job postings to retrieve")
 
 
 def _normalize_comparison_payload(comparison: dict, analysis_type: str) -> dict:
