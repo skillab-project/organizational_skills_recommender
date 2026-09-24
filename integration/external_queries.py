@@ -800,6 +800,9 @@ def api_get_profiles(
         resp = requests.post(f"{API}/profiles", params=params, headers=headers, data=form)
 
         logger.info(f"Response status: {resp.status_code}")
+        logger.debug(f"Params {params}")
+        logger.debug(f"Headers {headers}")
+        logger.debug(f"form {form}")
         if resp.status_code != 200:
             logger.error(f"API request failed with status {resp.status_code}: {resp.text}")
             raise requests.HTTPError(f"/profiles failed ({resp.status_code}): {resp.text}")
