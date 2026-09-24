@@ -550,6 +550,9 @@ def recommend_workforce_strategy(
         organization_id=organization_id,
         department_id=payload.department_id,
     )
+    # Natural-language objectives for the organization/department; used as
+    # additional market-search keywords and returned in the response.
+    objective = resolve_employee_management_objectives(payload, organization_id)
     employees = get_employee_management_profiles(
         organization_id=organization_id,
         department_id=payload.department_id,
@@ -565,7 +568,12 @@ def recommend_workforce_strategy(
 
     # Market search is kept only to determine the target role; its skills are not
     # merged into the target set (the desired skills come from the API above).
-    market_summary = summarize_market_role(objective_skills, payload)
+    # The natural-language objectives are included as search keywords so they
+    # influence the target role selection.
+    market_keywords = dedupe_preserve_order(
+        objective_skills + build_query_keywords(objective)
+    )
+    market_summary = summarize_market_role(market_keywords, payload)
 
     # Target skills are the desired-state skills from employee-management.
     target_skills = dedupe_preserve_order(objective_skills)
@@ -639,7 +647,11 @@ def recommend_workforce_strategy(
             )
 
     response = {
-        "objective": {"skills": objective_skills},
+        "objective": {
+            "skills": objective_skills,
+            "company_objectives": objective.company_objectives,
+            "department_objectives": objective.department_objectives,
+        },
         "target_role": {
             "id": market_summary["target_role_id"],
             "label": market_summary["target_role_label"],
