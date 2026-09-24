@@ -21,17 +21,11 @@ if str(INTEGRATION_DIR) not in sys.path:
     sys.path.insert(0, str(INTEGRATION_DIR))
 
 from workforce_recommender import (
-    SkillExtractor,
-    ObjectiveIn,
     WorkforceRecommendationRequest,
-    extract_employee_skills,
-    extract_objective_skills,
     recommend_workforce_strategy,
-    summarize_market_role,
     compute_skill_overlap,
-    EmployeeProfileIn,
 )
-from external_queries import api_get_profiles
+from external_queries import api_get_profiles, get_skill_keywords
 
 
 # --- Expected AI/ML-related keywords to validate extracted skills ---
@@ -51,19 +45,6 @@ def load_test_payload() -> dict:
     return json.loads((test_dir / "workforce_recommender_inputs.json").read_text())
 
 
-def load_employee_management_responses() -> dict:
-    test_dir = Path(__file__).resolve().parent
-    return json.loads((test_dir / "employee_management_responses.json").read_text())
-
-
-def load_test_objective() -> dict:
-    responses = load_employee_management_responses()
-    return {
-        "company_objectives": responses["organization"]["objectives"],
-        "department_objectives": responses["department"]["objectives"],
-    }
-
-
 def skill_labels_contain_ai_terms(skill_labels):
     """Check if at least some extracted skill labels relate to AI/tech domain."""
     matches = []
@@ -77,28 +58,27 @@ def skill_labels_contain_ai_terms(skill_labels):
 
 
 # ===========================================================================
-# TEST 1: Skills extracted from objectives are relevant to AI/ML domain
+# TEST 1: Desired-state skills from employee-management are relevant to AI/ML
 # ===========================================================================
 class TestObjectiveSkillExtraction:
-    """Verify that skills extracted from the company/department objectives are sensible."""
+    """Verify that the desired-state skills fetched from employee-management are sensible."""
 
     @pytest.fixture(scope="class")
     def objective_skills(self):
-        objective = ObjectiveIn(**load_test_objective())
-        extractor = SkillExtractor()
-        labels = extract_objective_skills(objective, extractor)
-        return labels
+        # Desired-state skills now come directly from the employee-management API
+        # (GET /skills/organization/{id}) instead of LLM extraction from objectives.
+        return get_skill_keywords(organization_id=7)
 
     def test_objective_skills_are_strings(self, objective_skills):
-        """All extracted skills must be plain string labels."""
+        """All skills must be plain string labels."""
         for label in objective_skills:
             assert isinstance(label, str), f"Expected string label, got {type(label)}: {label}"
             assert len(label) >= 3, f"Skill label too short: '{label}'"
 
     def test_objective_skills_not_empty(self, objective_skills):
-        """The LLM should extract at least 3 skills from the AI-focused objectives."""
+        """The organization should have at least 3 desired-state skills."""
         assert len(objective_skills) >= 3, (
-            f"Too few skills extracted from objectives: {objective_skills}"
+            f"Too few skills retrieved from employee-management: {objective_skills}"
         )
 
     def test_objective_skills_relate_to_ai_domain(self, objective_skills):

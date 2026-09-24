@@ -6,11 +6,13 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
+import logging
 
-from fastapi.encoders import jsonable_encoder
 from openai import OpenAI
 from openpyxl import load_workbook
 from pydantic import BaseModel, ConfigDict, Field
+
+logger = logging.getLogger(__name__)
 
 try:
     from .external_queries import (
@@ -18,6 +20,7 @@ try:
         api_get_profiles,
         get_employee_management_objectives,
         get_employee_management_profiles,
+        get_skill_keywords,
     )
 except ImportError:
     from external_queries import (
@@ -25,6 +28,7 @@ except ImportError:
         api_get_profiles,
         get_employee_management_objectives,
         get_employee_management_profiles,
+        get_skill_keywords,
     )
 
 
@@ -340,6 +344,7 @@ class SkillExtractor:
 
     def extract_skills_for_objective(self, objective_text: str) -> List[str]:
         """Extract skills needed to achieve a business objective. Returns skill labels."""
+        logger.info(f"LLM client {self.client}")
         messages = self._build_few_shot_messages(objective_text)
         completion = self.client.chat.completions.create(
             model=self.model,
@@ -480,8 +485,7 @@ def compute_skill_overlap(
     }
 
 
-def summarize_market_role(objective: ObjectiveIn, request: WorkforceRecommendationRequest) -> Dict[str, Any]:
-    keywords = build_query_keywords(objective)
+def summarize_market_role(keywords: List[str], request: WorkforceRecommendationRequest) -> Dict[str, Any]:
     result = api_get_jobs(
         page=1,
         page_size=request.market_page_size,
@@ -540,7 +544,12 @@ def recommend_workforce_strategy(
     payload: WorkforceRecommendationRequest,
     organization_id: int,
 ) -> Dict[str, Any]:
-    objective = resolve_employee_management_objectives(payload, organization_id)
+    # Desired-state skills for the organization/department, fetched directly from
+    # employee-management (GET /skills/department/{id} or /skills/organization/{id}).
+    objective_skills = get_skill_keywords(
+        organization_id=organization_id,
+        department_id=payload.department_id,
+    )
     employees = get_employee_management_profiles(
         organization_id=organization_id,
         department_id=payload.department_id,
@@ -554,11 +563,12 @@ def recommend_workforce_strategy(
         threshold=embedding_threshold,
     )
 
-    objective_skills = extract_objective_skills(objective, extractor)
-    market_summary = summarize_market_role(objective, payload)
+    # Market search is kept only to determine the target role; its skills are not
+    # merged into the target set (the desired skills come from the API above).
+    market_summary = summarize_market_role(objective_skills, payload)
 
-    # Combine market skills (from jobs) with LLM-extracted objective skills
-    target_skills = dedupe_preserve_order(market_summary["market_skills"] + objective_skills)
+    # Target skills are the desired-state skills from employee-management.
+    target_skills = dedupe_preserve_order(objective_skills)
 
     employee_profiles = []
     all_company_skills = []  # type: List[str]
@@ -629,7 +639,7 @@ def recommend_workforce_strategy(
             )
 
     response = {
-        "objective": jsonable_encoder(objective),
+        "objective": {"skills": objective_skills},
         "target_role": {
             "id": market_summary["target_role_id"],
             "label": market_summary["target_role_label"],
