@@ -785,11 +785,12 @@ def api_get_profiles(
         if keywords_logic:
             form.append(("keywords_logic", keywords_logic))
 
-        # Support both API variants: `sources` list filter and `source` single filter.
-        add_list("sources", sources)
+        # The tracker API only accepts the `sources` form field (there is no
+        # `source` field; sending it makes /profiles return 500). Fold a single
+        # `source` value into `sources` for backward compatibility.
         if source:
-            form.append(("source", source))
-            form.append(("sources", source))
+            sources = list(sources or []) + [source]
+        add_list("sources", sources)
 
         if min_upload_date:
             form.append(("min_upload_date", min_upload_date))
