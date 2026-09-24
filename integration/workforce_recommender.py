@@ -491,7 +491,7 @@ def summarize_market_role(keywords: List[str], request: WorkforceRecommendationR
     # (or the API runs out of results). This ensures `jobs_analyzed` reflects
     # the requested `market_page_size` rather than a single page's worth.
     target_count = request.market_page_size
-    page_size = 2500
+    page_size = 50000
     matching_items: List[dict] = []
     total_count = 0
     page = 1
