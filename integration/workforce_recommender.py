@@ -82,7 +82,7 @@ class WorkforceRecommendationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     department_id: Optional[int] = Field(default=None, gt=0)
-    market_page_size: int = Field(default=100, ge=1, le=1000)
+    market_page_size: int = Field(default=100, ge=1, le=5000)
     top_market_skills: int = Field(default=12, ge=1, le=100)
     reskill_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
     test: str = Field( default=None, description="Type of recommendation: 'reskill' or 'hire'")
@@ -486,23 +486,39 @@ def compute_skill_overlap(
 
 
 def summarize_market_role(keywords: List[str], request: WorkforceRecommendationRequest) -> Dict[str, Any]:
-    result = api_get_jobs(
-        page=1,
-        page_size=request.market_page_size,
-        keywords=keywords,
-        keywords_logic="or",
-        skill_ids_logic="or",
-        occupation_ids_logic="or",
-    )
+    # The tracker API caps the number of items returned per page (observed max:
+    # 100), so fetch in pages until we have collected `market_page_size` items
+    # (or the API runs out of results). This ensures `jobs_analyzed` reflects
+    # the requested `market_page_size` rather than a single page's worth.
+    target_count = request.market_page_size
+    page_size = 100
+    matching_items: List[dict] = []
+    total_count = 0
+    page = 1
+    while len(matching_items) < target_count:
+        result = api_get_jobs(
+            page=page,
+            page_size=page_size,
+            keywords=keywords,
+            keywords_logic="or",
+            skill_ids_logic="or",
+            occupation_ids_logic="or",
+        )
+        items = result.get("items", [])
+        if not items:
+            break
+        matching_items.extend(items)
+        total_count = result.get("count", 0)
+        page += 1
+    matching_items = matching_items[:target_count]
 
     occupation_counter: Counter[str] = Counter()
     title_counter: Counter[str] = Counter()
     skill_counter: Counter[str] = Counter()
-    matching_items = []
 
     label_map = load_skill_label_map()
 
-    for item in result.get("items", []):
+    for item in matching_items:
         occupations = item.get("occupations") or []
         titles = item.get("title")
         if titles:
@@ -513,7 +529,6 @@ def summarize_market_role(keywords: List[str], request: WorkforceRecommendationR
             # Convert ESCO IDs from jobs to labels for consistent comparison
             skill_label = label_map.get(str(skill_id), str(skill_id))
             skill_counter[skill_label] += 1
-        matching_items.append(item)
 
     target_role_id = occupation_counter.most_common(1)[0][0] if occupation_counter else None
     fallback_label = title_counter.most_common(1)[0][0] if title_counter else "Target role"
@@ -522,7 +537,7 @@ def summarize_market_role(keywords: List[str], request: WorkforceRecommendationR
     top_market_skills = [skill_label for skill_label, _ in skill_counter.most_common(request.top_market_skills)]
     return {
         "query_keywords": keywords,
-        "jobs_count": result.get("count", 0),
+        "jobs_count": total_count,
         "items": matching_items,
         "target_role_id": target_role_id,
         "target_role_label": target_role_label,
