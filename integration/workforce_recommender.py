@@ -665,15 +665,20 @@ def recommend_workforce_strategy(
     }
 
     if recommendation_action == "external_hire":
-        # Query Revelio profiles using gap skills as keywords
+        # Query Revelio profiles using gap skills as keywords. Keywords must
+        # never be empty: a keyword-less /profiles query scans every profile and
+        # the tracker times out (500). Fall back to the target role label when
+        # the gap/target skill sets are empty.
         search_keywords = gap_skills[:10] if gap_skills else target_skills[:10]
+        if not search_keywords:
+            search_keywords = [market_summary["target_role_label"]]
         try:
             profiles_result = api_get_profiles(
                 source="revelio",
                 keywords=search_keywords,
                 keywords_logic="or",
                 page=1,
-                page_size=5,
+                page_size=2000,
             )
             revelio_candidates = []
             label_map = load_skill_label_map()
