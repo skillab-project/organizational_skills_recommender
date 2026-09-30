@@ -720,8 +720,15 @@ def recommend_workforce_strategy(
                 )
                 revelio_candidates.append({
                     "profile_id": profile.get("id"),
-                    "name": profile.get("name", "Unknown"),
-                    "current_role": profile.get("title") or profile.get("current_role", ""),
+                    # Tracker /api/profiles returns `full_name` and `occupation`
+                    # (not `name`/`title`); keep legacy keys as fallbacks.
+                    "name": profile.get("full_name") or profile.get("name") or "Unknown",
+                    "current_role": (
+                        profile.get("occupation")
+                        or profile.get("title")
+                        or profile.get("current_role")
+                        or ""
+                    ),
                     "source": profile.get("source", "revelio"),
                     "match_ratio": overlap_result["overlap_ratio"],
                     "matched_skills": overlap_result["matched"],
