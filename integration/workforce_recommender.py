@@ -105,7 +105,13 @@ def normalize_skill_label(label: str) -> str:
 
 
 def _lexical_skill_match(skill_a: str, skill_b: str) -> bool:
-    """Match skills using exact normalized label and token-level overlap."""
+    """Match skills using exact normalized label or strong token overlap.
+
+    Only exact (normalized) equality or a Jaccard token overlap >= 0.5 counts.
+    A bare token-subset rule was removed: it let a single common word
+    (e.g. "data", "design", "development") mark a target skill as covered,
+    which made `gap_skills` come back empty.
+    """
     norm_a = normalize_skill_label(skill_a)
     norm_b = normalize_skill_label(skill_b)
     if not norm_a or not norm_b:
@@ -121,7 +127,7 @@ def _lexical_skill_match(skill_a: str, skill_b: str) -> bool:
     intersection = tokens_a & tokens_b
     union = tokens_a | tokens_b
     jaccard = len(intersection) / len(union) if union else 0.0
-    return jaccard >= 0.5 or tokens_a.issubset(tokens_b) or tokens_b.issubset(tokens_a)
+    return jaccard >= 0.5
 
 
 def _cosine_similarity(vec_a: List[float], vec_b: List[float]) -> float:
