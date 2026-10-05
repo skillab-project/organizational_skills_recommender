@@ -145,8 +145,9 @@ pipeline {
         // *** Push Images In Docker Hub ***
         // ********************************
         stage("Push_Image_Docker_Hub"){
-            when {
-                environment name: "GIT_BRANCH", value: "origin/main"
+            expression {
+                def branchName = env.CHECKED_OUT_BRANCH ?: env.BRANCH_NAME ?: env.GIT_BRANCH ?: ""
+                return branchName == "main" || branchName.endsWith("/main")
             }
             steps {
                 withCredentials([[$class: 'UsernamePasswordMultiBinding', credentialsId: "${DOCKER_HUB_CREDS}", usernameVariable: 'USERNAME', passwordVariable: 'PASSWORD']]){
