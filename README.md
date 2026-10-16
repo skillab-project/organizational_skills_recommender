@@ -60,6 +60,31 @@ The service is mounted under the root path `/organizational-skills-recommender` 
 (see the `Dockerfile` `CMD`). Both endpoints require the **`X-User-Organization`** header, which
 carries the organization **name** (not ID).
 
+### Asynchronous execution
+
+Both endpoints can take minutes (the Tracker API alone can take more than the proxy timeout), so
+they run **in the background** and the client sends the **same request again** to get the result:
+
+| Situation | Status | Body |
+|-----------|--------|------|
+| First request | `202` | `{"status": "running", "message": "... started in the background ...", "job_id": ...}` |
+| Same request while it runs | `202` | `{"status": "running", "message": "... already in progress ...", ...}` |
+| Same request after it finished | `200` | The normal response below, plus an `analysis_job` block |
+| The background analysis failed | `502` | `{"status": "failed", "message": ...}`. The next request retries. |
+
+"Same request" means the same endpoint, organization (`X-User-Organization`) and body parameters.
+On every request the service reads the data the analysis uses from employee-management
+(employees, their latest skill reports, department/organization skills and objectives) and hashes
+it. If that data changed since the stored result was computed, the stored result is outdated:
+a new analysis starts (`202` with `"data_changed": true`) and its result replaces the old one.
+
+Results are stored in SQLite at `ANALYSIS_STORE_PATH` (the `/Data` volume in docker-compose), so
+they survive restarts. Analyses interrupted by a restart start again on the next request. The
+store assumes a single uvicorn worker, which is what the Docker image runs.
+
+Recommended client flow: send the request; while the status is `202`, show the `message` and
+repeat the request every few seconds; render the body when the status is `200`.
+
 ### `POST /gap-analysis`
 
 Computes the skills or jobs gap between the organization and the competition.
@@ -182,6 +207,7 @@ priority skills, and a ranked `top_candidates` list (each with `name`, `current_
 |--------|---------|
 | `404` | The organization in `X-User-Organization` was not found. |
 | `422` | Missing `X-User-Organization` header, or an invalid/unknown request field. |
+| `502` | Employee-management could not be read, or the background analysis failed. |
 
 ## Configuration
 
@@ -199,6 +225,12 @@ Copy `.env.example` to `.env` and fill in your values. **Never commit real crede
 | `SKILLAB_EMPLOYEE_MANAGEMENT_API` | Base URL of the employee-management API. |
 | `SKILLAB_EMPLOYEE_MANAGEMENT_TOKEN` | Bearer token for the employee-management API. |
 | `SKILLAB_EMPLOYEE_MANAGEMENT_USER_ORGANIZATION` | Default organization ID for employee-management calls. |
+| `ANALYSIS_STORE_PATH` | SQLite file for background analysis results (default `/Data/analysis_jobs.sqlite3` when `/Data` is writable, else the temp dir). |
+| `ANALYSIS_MAX_WORKERS` | Analyses that may run at the same time (default `2`). |
+| `ANALYSIS_JOB_TIMEOUT_SECONDS` | A job still "running" after this long is considered stuck and is restarted (default `3600`). |
+| `SKILLAB_TRACKER_TIMEOUT_SECONDS` | Client timeout per Tracker call (default `300`). |
+| `SKILLAB_TRACKER_MAX_RETRIES` | Retries for Tracker `502/503/504`, timeouts and dropped connections (default `2`). |
+| `SKILLAB_TRACKER_RETRY_BACKOFF_SECONDS` | Wait between retries, multiplied by the attempt number (default `15`). |
 
 ## Project Structure
 
