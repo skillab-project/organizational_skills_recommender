@@ -1,4 +1,5 @@
 import os
+import time
 import requests
 import logging
 from functools import lru_cache
@@ -36,6 +37,36 @@ load_env_file()
 API = os.getenv("SKILLAB_TRACKER_API", "https://skillab-tracker.csd.auth.gr/api")
 USERNAME = os.getenv("SKILLAB_TRACKER_USERNAME")
 PASSWORD = os.getenv("SKILLAB_TRACKER_PASSWORD")
+TRACKER_TIMEOUT_SECONDS = int(os.getenv("SKILLAB_TRACKER_TIMEOUT_SECONDS", 300))
+TRACKER_MAX_RETRIES = int(os.getenv("SKILLAB_TRACKER_MAX_RETRIES", 2))
+TRACKER_RETRY_BACKOFF_SECONDS = int(os.getenv("SKILLAB_TRACKER_RETRY_BACKOFF_SECONDS", 15))
+TRACKER_RETRY_STATUSES = {502, 503, 504}
+
+
+def _tracker_post(path: str, *, params: dict, headers: dict, data: list) -> requests.Response:
+    """POST to the Tracker API, retrying gateway errors, timeouts and connection drops."""
+    attempts = max(TRACKER_MAX_RETRIES, 0) + 1
+    for attempt in range(1, attempts + 1):
+        try:
+            resp = requests.post(
+                f"{API}{path}",
+                params=params,
+                headers=headers,
+                data=data,
+                timeout=TRACKER_TIMEOUT_SECONDS,
+            )
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+            if attempt >= attempts:
+                raise
+            logger.warning(f"Tracker {path} attempt {attempt}/{attempts} failed ({exc}), retrying")
+        else:
+            if resp.status_code not in TRACKER_RETRY_STATUSES or attempt >= attempts:
+                return resp
+            logger.warning(
+                f"Tracker {path} attempt {attempt}/{attempts} returned {resp.status_code}, retrying"
+            )
+        time.sleep(TRACKER_RETRY_BACKOFF_SECONDS * attempt)
+    raise RuntimeError("unreachable")  # pragma: no cover
 
 def _first_environment_value(*names: str, default: Optional[str] = None) -> Optional[str]:
     """Return the first configured non-empty environment value."""
@@ -607,7 +638,11 @@ def get_token() -> str:
     try:
         ensure_tracker_credentials()
         logger.info(f"Authenticating with API: {API}/login")
-        res = requests.post(f"{API}/login", json={"username": USERNAME, "password": PASSWORD})
+        res = requests.post(
+            f"{API}/login",
+            json={"username": USERNAME, "password": PASSWORD},
+            timeout=60,
+        )
         
         if res.status_code != 200:
             logger.error(f"Login failed with status {res.status_code}: {res.text}")
@@ -714,7 +749,7 @@ def api_get_jobs(
         logger.info(f"Form data fields: {form} items")
 
         
-        resp = requests.post(f"{API}/jobs", params=params, headers=headers, data=form)
+        resp = _tracker_post("/jobs", params=params, headers=headers, data=form)
         
         logger.info(f"Response status: {resp.status_code}")
         
@@ -798,7 +833,7 @@ def api_get_profiles(
             form.append(("max_upload_date", max_upload_date))
 
         headers = {"Authorization": f"Bearer {token}"}
-        resp = requests.post(f"{API}/profiles", params=params, headers=headers, data=form)
+        resp = _tracker_post("/profiles", params=params, headers=headers, data=form)
 
         logger.info(f"Response status: {resp.status_code}")
         logger.debug(f"Params {params}")

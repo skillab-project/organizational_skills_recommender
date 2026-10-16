@@ -496,6 +496,20 @@ def summarize_market_role(keywords: List[str], request: WorkforceRecommendationR
     # 100), so fetch in pages until we have collected `market_page_size` items
     # (or the API runs out of results). This ensures `jobs_analyzed` reflects
     # the requested `market_page_size` rather than a single page's worth.
+    keywords = [keyword for keyword in (keywords or []) if keyword and keyword.strip()]
+    if not keywords:
+        # A keyword-less /jobs query asks the tracker for every job posting and
+        # it fails (500/504) after minutes, so never send one.
+        logger.warning("No market keywords (no skills or objectives); skipping the tracker /jobs query")
+        return {
+            "query_keywords": [],
+            "jobs_count": 0,
+            "items": [],
+            "target_role_id": None,
+            "target_role_label": "Target role",
+            "market_skills": [],
+        }
+
     target_count = request.market_page_size
     page_size = 25000
     matching_items: List[dict] = []
@@ -561,10 +575,15 @@ def calculate_role_similarity(current_role: str, target_role: str) -> float:
     return round(overlap / union, 3) if union else 0.0
 
 
-def recommend_workforce_strategy(
+def collect_workforce_inputs(
     payload: WorkforceRecommendationRequest,
     organization_id: int,
 ) -> Dict[str, Any]:
+    """Fetch everything the recommendation needs from Employee Management.
+
+    This is fast (Employee Management only) and is also used as the change
+    fingerprint: when any of it changes, a stored recommendation is outdated.
+    """
     # Desired-state skills for the organization/department, fetched directly from
     # employee-management (GET /skills/department/{id} or /skills/organization/{id}).
     objective_skills = get_skill_keywords(
@@ -578,6 +597,23 @@ def recommend_workforce_strategy(
         organization_id=organization_id,
         department_id=payload.department_id,
     )
+    return {
+        "objective_skills": objective_skills,
+        "objective": objective.model_dump(),
+        "employees": employees,
+    }
+
+
+def recommend_workforce_strategy(
+    payload: WorkforceRecommendationRequest,
+    organization_id: int,
+    inputs: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    if inputs is None:
+        inputs = collect_workforce_inputs(payload, organization_id)
+    objective_skills = list(inputs.get("objective_skills") or [])
+    objective = ObjectiveIn(**(inputs.get("objective") or {}))
+    employees = list(inputs.get("employees") or [])
     extractor = SkillExtractor()
     embedding_model = os.getenv("LLM_EMBEDDING_MODEL", os.getenv("LLM_MODEL", ""))
     embedding_threshold = float(os.getenv("EMBEDDING_SIMILARITY_THRESHOLD", "0.75"))

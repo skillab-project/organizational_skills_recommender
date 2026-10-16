@@ -7,8 +7,12 @@ INTEGRATION_DIR = Path(__file__).resolve().parent / "integration"
 if str(INTEGRATION_DIR) not in sys.path:
     sys.path.insert(0, str(INTEGRATION_DIR))
 
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
 import pandas as pd
 from fastapi import Body, FastAPI, Header, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from external_queries import (
@@ -19,7 +23,17 @@ from external_queries import (
     get_skill_keywords,
 )
 from analysis import recommend_jobs
-from workforce_recommender import WorkforceRecommendationRequest, recommend_workforce_strategy
+from analysis_jobs import (
+    STATUS_COMPLETED,
+    STATUS_RUNNING,
+    JobOutcome,
+    get_job_manager,
+)
+from workforce_recommender import (
+    WorkforceRecommendationRequest,
+    collect_workforce_inputs,
+    recommend_workforce_strategy,
+)
 logger = logging.getLogger(__name__)
 
 app = FastAPI()
@@ -344,6 +358,16 @@ GAP_ANALYSIS_JOB_RESPONSE_EXAMPLE = {
 }
 
 
+ANALYSIS_ACCEPTED_RESPONSE_EXAMPLE = {
+    "job_id": "3f9c2a7d1b6e4c0f8a5d2e9b7c1f0a42",
+    "status": "running",
+    "started_at": "2026-10-15T08:26:09.496000+00:00",
+    "finished_at": None,
+    "message": "Gap analysis started in the background. Send the same request again later to get the results.",
+    "data_changed": False,
+}
+
+
 class GapAnalysisRequest(BaseModel):
     """Request body for the gap-analysis endpoint."""
 
@@ -394,6 +418,16 @@ def _normalize_comparison_payload(comparison: dict, analysis_type: str) -> dict:
                 }
             },
         },
+        202: {
+            "description": (
+                "Analysis started in the background, or already running. "
+                "Repeat the same request later to get the result."
+            ),
+            "content": {"application/json": {"example": ANALYSIS_ACCEPTED_RESPONSE_EXAMPLE}},
+        },
+        502: {
+            "description": "Employee-management or the background analysis failed (next request retries)",
+        },
         404: {
             "description": "Organization not found in employee-management",
         },
@@ -429,6 +463,14 @@ def gap_analysis(
     """
     Compute the skills/jobs gap between the user's organization and the competition.
 
+    The analysis runs in the background (the Tracker query can take minutes):
+
+    - first request: starts it and returns ``202`` with a ``message``;
+    - same request while it runs: ``202`` "already in progress";
+    - same request once finished: ``200`` with the stored result (plus ``analysis_job``);
+    - if the organization's employee-management data changed since the stored
+      result (employees, skill reports, skills), a new analysis starts (``202``).
+
     - Resolves the organization ID from the ``X-User-Organization`` header by
       calling GET /organizations on employee-management and matching by name.
     - Gathers the company's ESCO skills and occupations from employee-management.
@@ -457,9 +499,6 @@ def gap_analysis(
           }
         }
     """
-    from skills_analysis import preprocess_data as preprocess_skills_data
-    from jobs_analysis import preprocess_data as preprocess_jobs_data
-
     # 1. Resolve organization ID from the organization name in the header.
     try:
         organization_id = resolve_organization_id_by_name(
@@ -474,105 +513,219 @@ def gap_analysis(
         elif request.analysis_type == "skill":
             return GAP_ANALYSIS_SKILL_RESPONSE_EXAMPLE
 
-    # 2. Fetch the company's ESCO context (skills + occupations) from employee-management.
-    company_context = get_employee_company_esco_context(
-        organization_id=organization_id,
-        user_organization=x_user_organization,
-    )
+    if request.analysis_type not in ("skill", "job"):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid analysis_type: '{request.analysis_type}'. Must be 'skill' or 'job'.",
+        )
 
-    keywords = []
-
-    if request.analysis_type == "skill":
-        if "department_id" is not None:
-            keywords = get_skill_keywords(
-                organization_id=organization_id,
-            )
-        else:
-            keywords = get_skill_keywords(
-                department_id=request.department_id,
-            )
-    elif request.analysis_type == "skill":
-        keywords = get_jobs_keywords(
+    # 2. Collect the Employee Management inputs (fast). They are both the
+    #    analysis input and the change fingerprint of the stored result.
+    try:
+        inputs = collect_gap_analysis_inputs(
             organization_id=organization_id,
             user_organization=x_user_organization,
+            analysis_type=request.analysis_type,
+            department_id=request.department_id,
         )
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Could not read employee-management data for gap-analysis")
+        return _error_response(502, f"Could not read employee-management data: {exc}")
 
-    if not keywords:
-        keywords = [
-            "Project Management",
-            "Data Analysis",
-            "Communication",
-            "Problem Solving",
-            "Teamwork",
-            "Leadership",
-            "Strategic Planning",
-            "Time Management",
-            "Customer Service",
-            "Critical Thinking",
-            "Software Integration",
-            "Process Optimization",
-            "Quality Assurance",
-            "Budgeting",
-            "Risk Management",
-            "Vendor Management",
-            "Active Listening",
-            "Agile Development",
-            "Conflict Resolution",
-            "Public Speaking",
-            "Research & Analysis",
-            "Change Management",
-            "Technical Writing",
-            "Troubleshooting",
-            "Data Visualization",
-        ]
-
-    logger.info(f"keywords: {keywords}")
-
-    # 3. Fetch the source jobs payload from the tracker API.
-    result = api_get_jobs(
-            page=1,
+    # 3. Return the stored result, or run the slow part (Tracker + analysis) in the background.
+    outcome = get_job_manager().get_or_start(
+        kind="gap-analysis",
+        organization=x_user_organization,
+        params={
+            "organization_id": organization_id,
+            "department_id": request.department_id,
+            "analysis_type": request.analysis_type,
+            "page_size": request.page_size,
+        },
+        fingerprint_source=inputs,
+        runner=lambda: run_gap_analysis(
+            analysis_type=request.analysis_type,
             page_size=request.page_size,
-            keywords=keywords,
-            keywords_logic="or",
-        )
-    
-    # result = api_get_jobs(
-    #     page=1,
-    #     page_size=request.page_size,
-    #     keywords=keywords,
-    #     keywords_logic="and",
-    #     skill_ids_logic="or",
-    #     occupation_ids_logic="or",
-    # )
+            inputs=inputs,
+        ),
+    )
+    return _job_response(outcome, "Gap analysis", x_user_organization)
 
-    # 4. Run the appropriate analysis, splitting company vs competition by ESCO signals.
+
+DEFAULT_GAP_KEYWORDS = [
+    "Project Management",
+    "Data Analysis",
+    "Communication",
+    "Problem Solving",
+    "Teamwork",
+    "Leadership",
+    "Strategic Planning",
+    "Time Management",
+    "Customer Service",
+    "Critical Thinking",
+    "Software Integration",
+    "Process Optimization",
+    "Quality Assurance",
+    "Budgeting",
+    "Risk Management",
+    "Vendor Management",
+    "Active Listening",
+    "Agile Development",
+    "Conflict Resolution",
+    "Public Speaking",
+    "Research & Analysis",
+    "Change Management",
+    "Technical Writing",
+    "Troubleshooting",
+    "Data Visualization",
+]
+
+
+def _resolve_gap_keywords(
+    *,
+    organization_id: int,
+    user_organization: str,
+    analysis_type: str,
+    department_id: Optional[int],
+) -> List[str]:
+    """Tracker search keywords: occupations for 'job', department/organization skills otherwise."""
+    keywords: List[str] = []
+    if analysis_type == "job":
+        try:
+            keywords = get_jobs_keywords(
+                organization_id=organization_id,
+                user_organization=user_organization,
+            )
+        except Exception as exc:  # noqa: BLE001 - fall back to skill keywords
+            logger.warning(f"Could not load occupation keywords, falling back to skills: {exc}")
+    if not keywords and department_id is not None:
+        keywords = get_skill_keywords(department_id=department_id)
+    if not keywords:
+        keywords = get_skill_keywords(organization_id=organization_id)
+    if not keywords:
+        keywords = list(DEFAULT_GAP_KEYWORDS)
+    return list(dict.fromkeys(keywords))
+
+
+def collect_gap_analysis_inputs(
+    *,
+    organization_id: int,
+    user_organization: str,
+    analysis_type: str,
+    department_id: Optional[int],
+) -> Dict[str, Any]:
+    """Everything gap-analysis reads from Employee Management."""
+    company_context = get_employee_company_esco_context(
+        organization_id=organization_id,
+        user_organization=user_organization,
+    )
+    keywords = _resolve_gap_keywords(
+        organization_id=organization_id,
+        user_organization=user_organization,
+        analysis_type=analysis_type,
+        department_id=department_id,
+    )
+    logger.info(f"keywords: {keywords}")
+    return {"company_context": company_context, "keywords": keywords}
+
+
+def run_gap_analysis(*, analysis_type: str, page_size: int, inputs: Dict[str, Any]) -> Dict[str, Any]:
+    """The slow part of gap-analysis: Tracker jobs query + analysis. Runs in the background."""
+    from skills_analysis import preprocess_data as preprocess_skills_data
+    from jobs_analysis import preprocess_data as preprocess_jobs_data
+
+    company_context = inputs.get("company_context") or {}
+
+    # Fetch the source jobs payload from the tracker API.
+    result = api_get_jobs(
+        page=1,
+        page_size=page_size,
+        keywords=inputs.get("keywords") or [],
+        keywords_logic="or",
+    )
+
+    # Run the appropriate analysis, splitting company vs competition by ESCO signals.
     common_kwargs = dict(
         load_files=False,
         create_visualizations=False,
         company_skill_ids=company_context.get("esco_skill_ids", []),
         company_occupation_ids=company_context.get("esco_occupation_ids", []),
     )
-    if request.analysis_type == "job":
+    if analysis_type == "job":
         analysis_results = preprocess_jobs_data(result, **common_kwargs)
-    elif request.analysis_type == "skill":
-        analysis_results = preprocess_skills_data(result, **common_kwargs)
     else:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Invalid analysis_type: '{request.analysis_type}'. Must be 'skill' or 'job'.",
-        )
+        analysis_results = preprocess_skills_data(result, **common_kwargs)
 
-    # 5. Normalize to the legacy response format.
+    # Normalize to the legacy response format.
     comparison = analysis_results.get("comparison", {})
-    normalized_comparison = _normalize_comparison_payload(
-        comparison, request.analysis_type
-    )
+    normalized_comparison = _normalize_comparison_payload(comparison, analysis_type)
 
     return {
         "count": result.get("count", 0),
         "analysis_results": normalized_comparison,
     }
 
+
+def _iso(timestamp: Optional[float]) -> Optional[str]:
+    if not timestamp:
+        return None
+    return datetime.fromtimestamp(timestamp, tz=timezone.utc).isoformat()
+
+
+def _job_info(outcome: JobOutcome) -> Dict[str, Any]:
+    return {
+        "job_id": outcome.job_id,
+        "status": outcome.status,
+        "started_at": _iso(outcome.started_at),
+        "finished_at": _iso(outcome.finished_at),
+    }
+
+
+def _error_response(status_code: int, message: str, **extra: Any) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={"status": "failed", "message": message, "detail": message, **extra},
+    )
+
+
+def _job_response(outcome: JobOutcome, label: str, organization: str) -> JSONResponse:
+    """Map a job outcome to HTTP.
+
+    * 200 - finished: the analysis result, plus an ``analysis_job`` block.
+    * 202 - started now or still running: ``status`` / ``message`` only.
+    * 502 - the analysis failed (reported once; the next request retries).
+    """
+    if outcome.status == STATUS_COMPLETED:
+        body = dict(outcome.result or {})
+        body["analysis_job"] = _job_info(outcome)
+        return JSONResponse(status_code=200, content=body)
+
+    if outcome.status == STATUS_RUNNING:
+        if not outcome.started_now:
+            message = (
+                f"{label} for organization '{organization}' is already in progress "
+                f"(started at {_iso(outcome.started_at)}). Please try again later."
+            )
+        elif outcome.data_changed:
+            message = (
+                f"Employee data changed since the last {label.lower()}, so a new analysis has started "
+                "in the background. Send the same request again later to get the results."
+            )
+        else:
+            message = (
+                f"{label} started in the background. "
+                "Send the same request again later to get the results."
+            )
+        return JSONResponse(
+            status_code=202,
+            content={**_job_info(outcome), "message": message, "data_changed": outcome.data_changed},
+        )
+
+    return _error_response(
+        502,
+        f"{label} failed: {outcome.error}. Send the same request again to retry.",
+        job_id=outcome.job_id,
+    )
 
 @app.post(
     "/workforce-gap-recommendation",
@@ -593,7 +746,17 @@ def gap_analysis(
                     },
                 }
             },
-        }
+        },
+        202: {
+            "description": (
+                "Analysis started in the background, or already running. "
+                "Repeat the same request later to get the result."
+            ),
+            "content": {"application/json": {"example": ANALYSIS_ACCEPTED_RESPONSE_EXAMPLE}},
+        },
+        502: {
+            "description": "Employee-management or the background analysis failed (next request retries)",
+        },
     },
 )
 def workforce_gap_recommendation(
@@ -613,6 +776,9 @@ def workforce_gap_recommendation(
     - Resolves the organization ID from the ``X-User-Organization`` header by
       calling GET /organizations on employee-management and matching by name.
     - test parameter: default = None, options: hire or reskill
+    - Runs in the background like ``/gap-analysis``: ``202`` while running, ``200``
+      with the stored result when done, and a fresh run when the employee-management
+      data (objectives, skills, employees, skill reports) changed.
     """
     # 1. Resolve organization ID from the organization name in the header.
     try:
@@ -627,7 +793,43 @@ def workforce_gap_recommendation(
             return WORKFORCE_GAP_EXTERNAL_HIRE_RESPONSE_EXAMPLE
         else:
             return WORKFORCE_GAP_RESKILL_RESPONSE_EXAMPLE
-    return recommend_workforce_strategy(payload, organization_id)
+
+    # 2. Collect the Employee Management inputs (fast). They are both the
+    #    analysis input and the change fingerprint of the stored result.
+    try:
+        inputs = collect_workforce_inputs(payload, organization_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Could not read employee-management data for workforce-gap-recommendation")
+        return _error_response(502, f"Could not read employee-management data: {exc}")
+
+    # Without desired skills or objectives there is nothing to recommend for, and
+    # the market search would send the tracker a keyword-less query that fails.
+    objective = inputs.get("objective") or {}
+    if not (
+        inputs.get("objective_skills")
+        or objective.get("company_objectives")
+        or objective.get("department_objectives")
+    ):
+        scope = (
+            f"Department {payload.department_id}"
+            if payload.department_id is not None
+            else f"Organization '{x_user_organization}'"
+        )
+        return _error_response(
+            422,
+            f"{scope} has no skills or objectives defined. "
+            "Add them in employee management to get a recommendation.",
+        )
+
+    # 3. Return the stored result, or run the slow part (Tracker + LLM) in the background.
+    outcome = get_job_manager().get_or_start(
+        kind="workforce-gap-recommendation",
+        organization=x_user_organization,
+        params={"organization_id": organization_id, **payload.model_dump(exclude={"test"})},
+        fingerprint_source=inputs,
+        runner=lambda: recommend_workforce_strategy(payload, organization_id, inputs=inputs),
+    )
+    return _job_response(outcome, "Workforce gap recommendation", x_user_organization)
 
 
 if __name__ == "__main__":
